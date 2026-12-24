@@ -1,0 +1,11 @@
+// Сглобява цялата игра в един .html файл без външни зависимости
+import esbuild from 'esbuild'; import fs from 'fs'; import crypto from 'crypto';
+const dev = process.argv.includes('--dev'), b64 = f => fs.readFileSync(f).toString('base64');
+const opts = { bundle: true, write: false, minify: !dev, format: 'iife', target: ['chrome87', 'safari15', 'firefox90'], loader: { '.json': 'json', '.webp': 'dataurl', '.png': 'dataurl' }, legalComments: 'none' };
+const worker = { name: 'worker', setup(b) { b.onResolve({ filter: /^worker:/ }, a => ({ path: new URL('../src/js/' + a.path.slice(9), import.meta.url).pathname, namespace: 'wk' })); b.onLoad({ filter: /.*/, namespace: 'wk' }, async a => ({ contents: (await esbuild.build({ ...opts, entryPoints: [a.path] })).outputFiles[0].text, loader: 'text' })); } };
+const js = (await esbuild.build({ ...opts, entryPoints: ['src/js/app.js'], plugins: [worker] })).outputFiles[0].text;
+const F = (fam, f, w, range) => `@font-face{font-family:"${fam}";src:url(data:font/woff2;base64,${b64('node_modules/' + f)}) format("woff2");font-weight:${w};font-display:block;unicode-range:${range}}`, CY = 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116', LA = 'U+0000-00FF,U+0131,U+2000-206F,U+20AC,U+2212';
+const fonts = F('Yeseva One', '@fontsource/yeseva-one/files/yeseva-one-cyrillic-400-normal.woff2', 400, CY) + F('Yeseva One', '@fontsource/yeseva-one/files/yeseva-one-latin-400-normal.woff2', 400, LA) + F('Sofia Sans Variable', '@fontsource-variable/sofia-sans/files/sofia-sans-cyrillic-wght-normal.woff2', '1 1000', CY) + F('Sofia Sans Variable', '@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2', '1 1000', LA);
+const css = fonts + (await esbuild.transform(fs.readFileSync('src/css/app.css', 'utf8'), { loader: 'css', minify: !dev, target: opts.target })).code;
+const html = fs.readFileSync('src/index.html', 'utf8').replace('__ICON__', () => 'data:image/webp;base64,' + b64('src/assets/p-dawn-w5.webp')).replace('__CSS__', () => css).replace('__JS__', () => js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'));
+fs.mkdirSync('release', { recursive: true }); fs.writeFileSync('release/tsaritsa.html', html); console.log('release/tsaritsa.html', (html.length / 1048576).toFixed(2), 'MB', crypto.createHash('sha256').update(html).digest('hex').slice(0, 12));

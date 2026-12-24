@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+def src = file('../../src/js/version.js').text
+def ver = (src =~ /VERSION = '([^']+)'/)[0][1]
+def num = (src =~ /CODE = (\d+)/)[0][1] as int
+def ks = System.getenv('TSARITSA_KEYSTORE')
+
+android {
+    namespace 'com.tsaritsa.chess'
+    compileSdk 35
+    defaultConfig { applicationId 'com.tsaritsa.chess'; minSdk 24; targetSdk 35; versionCode num; versionName ver }
+    signingConfigs {
+        if (ks) release { storeFile file(ks); storePassword System.getenv('TSARITSA_PASS'); keyAlias 'tsaritsa'; keyPassword System.getenv('TSARITSA_PASS') }
+    }
+    buildTypes { release { minifyEnabled false; if (ks) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main.assets.srcDirs = ["$buildDir/web"] }
+    buildFeatures { buildConfig true }
+    lint { abortOnError true; disable 'OldTargetApi', 'GradleDependency' }
+}
+// Играта се взима от готовия release/tsaritsa.html
+def web = tasks.register('web', Copy) { from('../../release') { include 'tsaritsa.html' }; into "$buildDir/web" }
+tasks.named('preBuild') { dependsOn web }

@@ -1,0 +1,18 @@
+{
+  "name": "tsaritsa-chess",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Царица — шах, който учи",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "release": "node tools/release.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/sofia-sans": "^5.3.1",
+    "@fontsource/yeseva-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
