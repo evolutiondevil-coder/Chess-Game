@@ -1,7 +1,7 @@
 // Мозъкът на играта: работи в отделна нишка, за да не замръзва екранът.
-import { Position, Engine, uci, mFrom, mTo, mPromo, MATE, VAL } from './core.js';
+import { Mini, pick } from './mini.js'; import { Position, Engine, uci, mFrom, mTo, mPromo, MATE, VAL } from './core.js';
 
-const eng = new Engine();
+const eng = new Engine(), foe = new Mini(), hint = new Mini(); // отделни, за да не помни противникът това, което подсказката е сметнала надълбоко
 // Ниво 1..8. noise: случайност в оценката (стотни от пешка), slip: шанс да пропусне най-доброто, depth/time: колко напред мисли
 export const LEVELS = [null,
   { depth: 1, time: 200, noise: 260, slip: .55, cap: 900 },
@@ -40,6 +40,7 @@ export function handle(q) {
   if (q.type === 'move') { const m = chooseMove(p, q.level); return { move: m ? uci(m) : null }; }
   if (q.type === 'all') { const l = eng.all(p, { depth: q.depth || 4, time: q.time || 900 }); return { list: l.map(e => pack(p, e)) }; }
   if (q.type === 'best') { const r = eng.best(p, { depth: q.depth || 30, time: q.time || 700 }); return r ? pack(p, r) : { move: null, score: p.inCheck() ? -MATE : 0, pv: [] }; }
+  if (q.type === 'mini') { const e = q.foe[1] ? foe : hint, m = pick(e, p, q.foe); return { move: m ? uci(m) : null, score: e.top }; }
   if (q.type === 'clear') { eng.clear(); return {}; }
 }
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') self.onmessage = e => { let r; try { r = handle(e.data); } catch (x) { r = { error: String(x && x.stack || x) }; } self.postMessage({ id: e.data.id, ...r }); };
