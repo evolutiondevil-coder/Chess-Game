@@ -1,12 +1,13 @@
 // Царица: шах, който учи. Начален екран, настройки, подарък и обновяване.
 import { Position } from './core.js'; import { V } from './view.js'; import { S, save, reset, points, stage, STAGE } from './store.js'; import { sfx, music, wake } from './audio.js'; import { THEMES } from './themes.js'; import { ART } from './art.js';
 import { $, $$, app, acts, screen, rectOf, modal, toast, wait, setBack, esc, btn, vbtn, ibtn, head, over, closeAll } from './ui.js';
-import { startGame, LV, piece } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import * as U from './update.js';
+import { startGame, LV, piece } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import { collect, due } from './miss.js'; import { ask } from './brain.js'; import * as U from './update.js';
 import EMBED from './gift.js';
 
 const root = document.documentElement; let upd = null;
 const hello = () => { const h = new Date().getHours(), n = S.name ? `, ${esc(S.name)}` : ''; return (h < 5 ? 'Късна игра' : h < 11 ? 'Добро утро' : h < 18 ? 'Здравей' : 'Добър вечер') + n; };
 
+const pzNote = () => { const n = due().length; return n ? `${n} за поправка` : `${Object.keys(S.puzzles).length} решени`; };
 function home() {
   closeAll(); const nx = nextLesson(), done = Object.keys(S.lessons).length, st = stage(), g = S.game;
   const el = screen('home', `<div class="top">${ibtn('gift', 'gift', 'Подарък')}<span></span>${ibtn('scene', 'sun', 'Смени сцената')}${ibtn('settings', 'gear', 'Настройки')}</div>
@@ -14,9 +15,9 @@ function home() {
     <section class="dock">${upd ? `<button class="upd" data-act="update">${ic.down}<span><b>Нова версия ${esc(upd.version)}</b><small>Докосни, за да обновиш играта</small></span></button>` : ''}
       ${g ? `<button class="cont" data-act="resume"><span><b>Продължи партията</b><small>${g.mode === 'duo' ? 'Игра за двама' : g.mode === 'coach' ? 'С учител' : `Ниво ${g.level}`} · ход ${Math.floor(g.moves.length / 2) + 1}</small></span>${ic.next}</button>` : ''}
       <button class="cta" data-act="${nx ? 'learn' : 'coach'}">${piece(nx ? (nx.icon[0] === 'b' ? 8 : 0) | +nx.icon[1] : 5)}<span><small>${nx ? (done ? 'Следващ урок' : 'Започни оттук') : 'Училището е завършено'}</small><b>${nx ? nx.title : 'Играй с учител'}</b></span>${ic.next}</button>
-      <div class="shelf"><button data-act="school">${piece(3)}<b>Училище</b><small>${done}/${LESSONS.length} урока</small></button><button data-act="coach">${piece(2)}<b>С учител</b><small>Жужи помага</small></button><button data-act="solo">${piece(6)}<b>Без помощ</b><small>8 нива</small></button><button data-act="puz">${piece(4)}<b>Задачи</b><small>${Object.keys(S.puzzles).length} решени</small></button><button data-act="duo">${piece(9)}<b>За двама</b><small>Един до друг</small></button></div>
+      <div class="shelf"><button data-act="school">${piece(3)}<b>Училище</b><small>${done}/${LESSONS.length} урока</small></button><button data-act="coach">${piece(2)}<b>С учител</b><small>Жужи помага</small></button><button data-act="solo">${piece(6)}<b>Без помощ</b><small>8 нива</small></button><button data-act="puz">${piece(4)}<b>Задачи</b><small id="pzs">${pzNote()}</small></button><button data-act="duo">${piece(9)}<b>За двама</b><small>Един до друг</small></button></div>
       <button class="rosebar" data-act="rose">${plant(st.n)}<span><b>Твоята роза: ${STAGE[st.n]}</b><span class="bar"><i style="width:${st.k * 100}%"></i></span><small>${st.next ? `Още ${st.next} ${st.next === 1 ? 'точка' : 'точки'} до „${STAGE[st.n + 1]}“` : 'Разцъфна напълно'}</small></span></button></section>`);
-  setBack(null); V.pieces = new Position().b; V.home(rectOf(el)); V.flip = false; if (V.s3) { V.s3.setFlip(false, 0); V.s3.setPieces(V.pieces); V.s3.setMode('home', 1400); } V.onresize = () => V.layout(rectOf($('.stage', app)));
+  setBack(null); V.pieces = new Position().b; V.home(rectOf(el)); V.flip = false; if (V.s3) { V.s3.setFlip(false, 0); V.s3.setPieces(V.pieces); V.s3.setMode('home', 1400); } V.onresize = () => V.layout(rectOf($('.stage', app))); collect(ask).then(n => { const e = $('#pzs'); if (n && e) e.textContent = pzNote(); });
 }
 const exit = to => { home(); if (to === 'solo') solo(); if (to === 'coach') coachSetup(); };
 acts.learn = () => { const n = nextLesson(); if (n) lesson(n.id, exit); }; acts.school = () => school(exit); acts.puz = () => puzzles(exit);

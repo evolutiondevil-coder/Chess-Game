@@ -3,7 +3,7 @@ import { Position, uci, mFrom, mTo, mPromo, sq, nm, MATE } from './core.js';
 import { CHAPTERS, LESSONS } from './lessons.js'; import PZ from '../data/puzzles.json';
 import { ask, abort } from './brain.js'; import { V } from './view.js'; import { S, save, points, stage, STAGE } from './store.js'; import { sfx, buzz } from './audio.js';
 import { $, $$, app, acts, screen, rectOf, modal, toast, say, mood, fly, land, wait, setBack, coachBox, btn, vbtn, abtn, head, dock, zbtn, vsw, zoomTip } from './ui.js';
-import { visual, askPromo, piece } from './game.js'; import * as C from './coach.js'; import { ic, star, plant } from './draw.js';
+import { visual, askPromo, piece } from './game.js'; import { mistakes, eyes } from './train.js'; import * as Miss from './miss.js'; import * as C from './coach.js'; import { ic, star, plant } from './draw.js';
 
 const code = i => (i[0] === 'b' ? 8 : 0) | +i[1];
 export const nextLesson = () => LESSONS.find(l => !(l.id in S.lessons)) || null;
@@ -15,7 +15,7 @@ export function school(exit) {
 
 // ---------- Урок ----------
 let L = null;
-const playable = (title, sub, acts_) => { const st = screen('play lesson', `${head(title, sub, vsw())}<div class="dots"></div><div class="stage"></div>${coachBox}<nav class="acts">${acts_}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); }; return st; };
+export const playable = (title, sub, acts_) => { const st = screen('play lesson', `${head(title, sub, vsw())}<div class="dots"></div><div class="stage"></div>${coachBox}<nav class="acts">${acts_}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); }; return st; };
 export function lesson(id, exit) {
   const l = LESSONS.find(x => x.id === id); abort(); L = { l, i: 0, miss: 0, exit, tok: 0 }; const st = playable(l.title, CHAPTERS[l.chapter].title, ''); V.flip = false; V.pieces = Int8Array.from(new Position(l.steps[0].fen).b); V.marks = {}; V.enter(rectOf(st, 4)); setBack(() => { L.tok++; L = null; land(); abort(); exit(); }); step(); zoomTip();
 }
@@ -28,7 +28,7 @@ function step(anim = true) {
   const hintB = abtn('lhint', 'bulb', 'Подсказка'), redo = abtn('lredo', 'undo', 'Отначало'), prev = L.i ? abtn('lprev', 'back', 'Назад') : '';
   if (s.t === 'info') { nav(prev + btn('lnext', L.i === L.l.steps.length - 1 ? 'Готово' : 'Напред', 'pri wide')); if (s.show) V.setBase({ ...M(s), targets: L.p.legal(sq(s.show)).map(m => ({ sq: mTo(m), cap: false })), focus: [sq(s.show)] }); if (s.values) values(); return; }
   nav(prev + (s.t === 'quiz' ? '' : (s.t === 'roses' || s.t === 'take' || s.t === 'play' ? redo : '') + hintB + zbtn())); if (s.t === 'quiz') return;
-  if (s.t === 'tap') { L.left = new Set(s.squares.map(sq)); V.input = { tap: tapped }; return; }
+  if (s.t === 'tap') { L.left = new Set(s.squares.map(sq)); const pcs = []; for (let i = 0; i < 120; i++) if (!(i & 0x88) && L.p.b[i]) pcs.push(i); V.input = { tap: tapped, pick: s.squares.every(x => L.p.b[sq(x)]) ? pcs : null }; return; }
   if (s.t === 'roses') { L.roses = new Set(s.roses.map(sq)); V.setBase({ ...M(s), roses: [...L.roses] }); }
   if (s.t === 'line' && L.p.side !== (s.side === 'b' ? 1 : 0)) { L.said = 0; return void auto(tok); } L.said = 0; enable();
 }
@@ -38,7 +38,7 @@ function enable() { const own = []; for (let s = 0; s < 120; s++) if (!(s & 0x88
 const animate = async (m, mk = {}) => { const v = visual(L.p, m); L.p.make(m); sfx(v.promo ? 'promo' : L.p.kings[L.p.side] >= 0 && L.p.inCheck() ? 'check' : v.cap >= 0 ? 'take' : v.rook ? 'castle' : 'move'); buzz(12); V.setBase({ last: [v.from, v.to], check: -1, ...mk }); await V.move(v, L.p.b); };
 const ok = (t, tag = 'Точно така!') => { if (L.done) return; L.done = true; V.input = null; sfx('best'); buzz([20, 30, 20]); say(t, { m: 'joy', tag }); nav(btn('lnext', L.i === L.l.steps.length - 1 ? 'Готово' : 'Напред', 'pri wide')); $('.acts .btn', app)?.focus({ preventScroll: true }); };
 const oops = (t, tag = 'Опитай пак') => { L.miss++; sfx('bad'); buzz(40); say(t, { m: 'oh', tag }); };
-function tapped(s) { const L0 = L.left; if (L0.has(s)) { L0.delete(s); sfx('rose'); V.setBase({ ...M(L.s), good: [...(V.base.good || []), s] }); V.burst(s, 10, .7); if (!L0.size) ok(L.s.squares.length > 1 ? 'Намери ги всичките!' : `Да, това е ${nm(s)}.`); } else { oops(L.s.squares.length > 1 ? `На ${nm(s)} царят не може да отиде. ${(s & 7) === 3 ? 'Топът пази цялата колона d.' : 'Той се движи само с по един квадрат.'}` : `Това е ${nm(s)}. Търсим ${L.s.squares[0]}: първо намери буквата долу, после цифрата отстрани.`); V.setBase({ ...M(L.s), good: V.base.good, danger: [s] }); setTimeout(() => L && !L.done && V.setBase({ ...M(L.s), good: V.base.good }), 700); } }
+function tapped(s) { const L0 = L.left; if (L0.has(s)) { L0.delete(s); sfx('rose'); V.setBase({ ...M(L.s), good: [...(V.base.good || []), s] }); V.burst(s, 10, .7); if (!L0.size) ok(L.s.good || (L.s.squares.length > 1 ? 'Намери ги всичките!' : `Да, това е ${nm(s)}.`)); } else { oops(L.s.bad || (L.s.squares.length > 1 ? `На ${nm(s)} царят не може да отиде. ${(s & 7) === 3 ? 'Топът пази цялата колона d.' : 'Той се движи само с по един квадрат.'}` : `Това е ${nm(s)}. Търсим ${L.s.squares[0]}: първо намери буквата долу, после цифрата отстрани.`)); V.setBase({ ...M(L.s), good: V.base.good, danger: [s] }); setTimeout(() => L && !L.done && V.setBase({ ...M(L.s), good: V.base.good }), 700); } }
 async function moved(f, t) {
   const s = L.s, tok = L.tok; let c = L.p.legal(f).filter(m => mTo(m) === t); if (!c.length) return; V.input = null; land(); let m = c[0]; if (mPromo(m)) { const k = await askPromo(L.p.side); if (!L || tok !== L.tok) return; if (!k) { V.setPieces(L.p.b); V.setBase(M(s)); return enable(); } m = c.find(x => mPromo(x) === k); } const u = uci(m), before = L.p.clone(); L.k++;
   if (s.t === 'roses' || s.t === 'take') {
@@ -81,8 +81,8 @@ export const SETS = [['m1', 'Мат в 1 ход', 'Намери удара, ко
 const pid = (k, i) => k + i, solved = k => PZ[k].filter((_, i) => S.puzzles[pid(k, i)]).length;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }, dailyPick = () => { const all = SETS.flatMap(([k]) => PZ[k].map((_, i) => [k, i])), d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); return all[n * 37 % all.length]; };
 export function puzzles(exit) {
-  setBack(exit); const dd = S.daily.day === today(); screen('page puzzles', `${head('Задачи', `${Object.keys(S.puzzles).length} решени от ${SETS.reduce((a, [k]) => a + PZ[k].length, 0)}`)}<div class="scroll"><button class="daily" data-act="daily">${plant(dd ? 5 : 4)}<span><b>Задача на деня</b><small>${dd ? 'Решена! Ела пак утре.' : 'Една кратка задача всеки ден'}</small></span>${dd ? ic.check : ic.next}</button><div class="sets">${SETS.map(([k, t, n, c]) => { const d = solved(k), N = PZ[k].length; return `<button class="set" data-act="pset" data-k="${k}">${piece(c)}<span><b>${t}</b><small>${n}</small><span class="bar"><i style="width:${d / N * 100}%"></i></span></span><em>${d}/${N}</em></button>`; }).join('')}</div></div>`);
-  acts.pset = d => { const i = PZ[d.k].findIndex((_, i) => !S.puzzles[pid(d.k, i)]); puzzle(d.k, i < 0 ? 0 : i, () => puzzles(exit)); }; acts.daily = () => { const [k, i] = dailyPick(); puzzle(k, i, () => puzzles(exit), true); };
+  setBack(exit); const dd = S.daily.day === today(), owe = Miss.due().length; screen('page puzzles', `${head('Задачи', `${Object.keys(S.puzzles).length} решени от ${SETS.reduce((a, [k]) => a + PZ[k].length, 0)}`)}<div class="scroll"><button class="daily" data-act="daily">${plant(dd ? 5 : 4)}<span><b>Задача на деня</b><small>${dd ? 'Решена! Ела пак утре.' : 'Една кратка задача всеки ден'}</small></span>${dd ? ic.check : ic.next}</button><h4>Тренировка</h4><div class="sets"><button class="set" data-act="miss">${piece(1)}<span><b>Твоите грешки</b><small>${owe ? 'Позиции от твоите партии' : S.miss.length ? 'За днес няма повече' : 'Идват от партиите, които играеш'}</small></span><em class="${owe ? 'due' : ''}">${owe || S.miss.length}</em></button><button class="set" data-act="eyes">${piece(10)}<span><b>Остро око</b><small>Три упражнения по една минута</small></span>${ic.next}</button></div><h4>Задачи</h4><div class="sets">${SETS.map(([k, t, n, c]) => { const d = solved(k), N = PZ[k].length; return `<button class="set" data-act="pset" data-k="${k}">${piece(c)}<span><b>${t}</b><small>${n}</small><span class="bar"><i style="width:${d / N * 100}%"></i></span></span><em>${d}/${N}</em></button>`; }).join('')}</div></div>`);
+  acts.miss = () => mistakes(() => puzzles(exit)); acts.eyes = () => eyes(() => puzzles(exit)); acts.pset = d => { const i = PZ[d.k].findIndex((_, i) => !S.puzzles[pid(d.k, i)]); puzzle(d.k, i < 0 ? 0 : i, () => puzzles(exit)); }; acts.daily = () => { const [k, i] = dailyPick(); puzzle(k, i, () => puzzles(exit), true); };
 }
 let Z = null;
 function puzzle(k, i, exit, daily) {

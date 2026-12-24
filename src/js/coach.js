@@ -20,6 +20,12 @@ export function hanging(p, victim) {
   return [...best.values()].sort((a, b) => b.gain - a.gain);
 }
 
+// Кон, офицер, топ или царица, които никой не пази
+export const loose = (p, c) => { const o = []; for (let s = 0; s < 120; s++) { if (s & 0x88) continue; const v = p.b[s], t = v & 7; if (v && v >> 3 === c && t > P && t < K && !p.attackers(s, c).length) o.push(s); } return o; };
+export const mateIn1 = p => p.legal().find(m => { p.make(m); const r = p.inCheck() && !p.hasLegal(); p.unmake(); return r; }) || 0;
+// Заплашва ли противникът мат, ако сега му дадем още един ход
+export function mateThreat(p) { if (p.inCheck()) return 0; const q = new Position(p.fen()); q.side ^= 1; q.ep = -1; q.rehash(); return q.kings[q.side] >= 0 && q.kings[q.side ^ 1] >= 0 ? mateIn1(q) : 0; }
+
 const pinDirs = [15, 17, -15, -17, 1, -1, 16, -16];
 export function motifs(p, m) {
   // Позиция преди хода -> списък от идеи, които ходът постига
@@ -54,6 +60,7 @@ export function whyGood(p, m, score = 0) {
   if (T.promo) return `Пешката стига до края и разцъфва в ${T.promo === Q ? 'царица' : NAME[T.promo]}!`;
   if (T.fork) return `Вилица! ${cap(SUB[ty])} напада едновременно ${list(T.fork.slice(0, 3).map(h => DEF[h.piece & 7]))}, а противникът може да спаси само едното.`;
   if (T.discover) return 'Открит шах! Една фигура се отмества и отваря линията за друга зад нея.';
+  const mt = mateThreat(p); if (mt && p.make(m)) { const still = mateIn1(p); p.unmake(); if (!still) return `Спираш заплахата за мат на ${nm(mTo(mt))}. Това беше най-важното.`; }
   if (T.capture && T.capture.gain > 50) return T.capture.free ? `Взимаш ${DEF[T.capture.piece & 7]} безплатно, защото никой не го пази.`.replace('го пази', (T.capture.piece & 7) === P || (T.capture.piece & 7) === Q ? 'я пази' : 'го пази') : `Печелиш материал: взимаш ${DEF[T.capture.piece & 7]} (${pawns(PTS[T.capture.piece & 7])}), а рискуваш по-малко.`;
   if (T.skewer) return `Рентген! Нападаш ${at(T.skewer.front)}, а зад нея стои ${SUB[p.b[T.skewer.back] & 7]}. Когато първата фигура се отмести, взимаш втората.`;
   if (T.pin) return `Свръзка! ${cap(SUB[p.b[T.pin.front] & 7])} не ${T.pin.absolute ? 'може' : 'иска'} да мръдне, защото зад него стои ${SUB[p.b[T.pin.back] & 7]}.`.replace('зад него', (p.b[T.pin.front] & 7) === Q || (p.b[T.pin.front] & 7) === P ? 'зад нея' : 'зад него');
@@ -94,9 +101,10 @@ export function whyBad(p, m, replyU, loss) {
 // Какво направи противникът с последния си ход (p е позицията преди хода му)
 export function explainEnemy(p, m) {
   const T = motifs(p, m), us = p.side ^ 1, t = mTo(m), ty = p.b[mFrom(m)] & 7, c = p.captured(m) & 7; const o = { text: '', arrow: null, danger: [] };
-  p.make(m); const h = hanging(p, us); const chk = p.inCheck(); p.unmake();
+  p.make(m); const h = hanging(p, us), chk = p.inCheck(), mt = mateThreat(p), mp = mt ? DEF[p.b[mFrom(mt)] & 7] : ''; p.unmake();
   const act = c ? `Противникът взе ${YOUR[c]} на ${nm(t)} с ${DEF[ty]}.` : T.castle ? 'Противникът направи рокада и скри царя си.' : T.promo ? 'Вражеската пешка стана царица!' : `Противникът премести ${DEF[ty]} на ${nm(t)}.`;
-  if (chk) { o.text = `${act} Шах! Трябва да спасиш царя: премести го, закрий линията или вземи нападателя.`; return o; }
+  o.act = act; if (chk) { o.text = `${act} Шах! Трябва да спасиш царя: премести го, закрий линията или вземи нападателя.`; return o; }
+  if (mt) { o.danger = [p.kings[us]]; o.arrow = { from: mFrom(mt), to: mTo(mt), color: 'threat' }; o.text = `${act} Внимание, заплашва мат с ${mp} на ${nm(mTo(mt))}!`; return o; }
   const real = h.filter(x => x.gain >= 100);
   if (real.length) { const x = real[0], v = x.piece & 7, she = v === P || v === Q; o.danger = real.slice(0, 2).map(y => y.sq); o.arrow = { from: x.from, to: x.sq, color: 'threat' }; o.text = `${act} Внимание, ${SUB[v]} ти на ${nm(x.sq)} е ${she ? 'нападната' : 'нападнат'} от ${DEF[x.attacker & 7]}${x.free ? ' и е без защита' : ''}.`; return o; }
   o.text = act; return o;

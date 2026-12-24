@@ -25,7 +25,7 @@ export const V = {
   // Най-близкото от позволените полета (own: и по тялото на фигурата). max е в ширини на поле
   snap(cx, cy, list, max, w = 1) { let best = -1, bd = 1e9; const u = Math.abs(this.project(51).x - this.project(52).x); for (const s of list) for (const h of this.cur.body(s) ? [0, this.cur.body(s)] : [0]) { const p = this.project(s, h), d = Math.hypot(p.x - cx, p.y - cy) * w; if (d < bd) { bd = d; best = s; } } return bd < u * max ? [best, bd] : [-1, 1e9]; },
 
-  // input: { own:[квадрати], targets(sq):[{sq,cap,grade}], move(from,to), tap(sq) }
+  // input: { own:[квадрати], targets(sq):[{sq,cap,grade}], move(from,to), tap(sq), pick:[фигури, към които се лепи докосването] }
   bind(el) {
     this.el = el; let sel = -1, tg = [], d = null, wt = 0; const me = this;
     const select = s => { sel = s; tg = s >= 0 ? me.input.targets(s) : []; me.input.select?.(s); me.setMarks({ ...me.base, sel: s, targets: tg }); }; this.select = select; this.reselect = () => { if (sel >= 0 && me.input) select(sel); }; this.clearSel = () => { sel = -1; tg = []; drop(); };
@@ -34,17 +34,18 @@ export const V = {
     const near = (e, max) => me.snap(e.clientX, e.clientY, tg.map(t => t.sq), max)[0], drop = () => { if (d?.mode === 'drag') me.cur.undrag(d.s); hint(-1); d = null; };
     // Дойде втори пръст: започнатото с първия се отменя, все едно не е било
     this.abort = () => { if (!d) return; const q = d; drop(); if (q.mode === 'orbit') { me.s3.az = q.az; me.s3.pitch = q.pitch; me.s3.applyView(0); } if (q.prev !== undefined && me.input && !me.input.tap && sel === q.s) select(q.prev); };
+    const spot = (I, x, y) => I.pick ? me.snap(x, y, I.pick, .9)[0] : me.cur.at(x, y);
     el.addEventListener('pointerdown', e => {
       if (e.button || me.gesture) return; if (d) { if (d.moved || e.timeStamp - d.t0 < 350) return; drop(); } el.setPointerCapture?.(e.pointerId);
       const I = me.input, x = e.clientX, y = e.clientY; d = { id: e.pointerId, t0: e.timeStamp, x, y, lx: x, ly: y, s: -1, mode: 'bg' }; if (!I) return;
-      if (I.tap) { d.s = me.cur.at(x, y); if (d.s >= 0) { d.mode = 'tap'; hint(d.s, e); } return; }
+      if (I.tap) { d.s = spot(I, x, y); if (d.s >= 0) { d.mode = 'tap'; hint(d.s, e); } return; }
       const [t, dt] = me.snap(x, y, tg.map(t => t.sq), .8), [o, od] = me.snap(x, y, I.own, .8, sel >= 0 ? 1.2 : 1);
       if (sel >= 0 && t >= 0 && dt <= od) { d.mode = 'aim'; d.t = t; hint(t, e); return; }
       const s = o >= 0 ? o : me.cur.at(x, y); if (I.own.includes(s)) { d.s = s; d.was = sel === s; d.mode = 'piece'; if (!d.was) { d.prev = sel; select(s); } }
     });
     el.addEventListener('pointermove', e => {
       if (!d || e.pointerId !== d.id || me.gesture) return; const x = e.clientX, y = e.clientY; if (!d.moved) { if (Math.hypot(x - d.x, y - d.y) < 9) return; d.moved = true; }
-      if (d.mode === 'tap') { d.s = me.cur.at(x, y); hint(d.s, e); return; } if (d.mode === 'aim') { d.t = near(e, 1.1); hint(d.t, e); return; }
+      if (d.mode === 'tap') { if (me.input?.tap) d.s = spot(me.input, x, y); hint(d.s, e); return; } if (d.mode === 'aim') { d.t = near(e, 1.1); hint(d.t, e); return; }
       if (d.mode === 'piece') d.mode = 'drag'; if (d.mode === 'drag') { me.cur.drag(d.s, x, y, e.pointerType !== 'mouse'); d.t = near(e, 1.1); hint(d.t, e); return; }
       if (d.mode === 'bg') { if (me.zoom.k > 1) d.mode = 'pan'; else if (!me.two) { d.mode = 'orbit'; d.az = me.s3.az; d.pitch = me.s3.pitch; } }
       if (d.mode === 'pan') me.nudge(me.zoom.k, d.lx, d.ly, x, y); else if (d.mode === 'orbit') me.s3.orbitBy(x - d.lx, y - d.ly); d.lx = x; d.ly = y;
