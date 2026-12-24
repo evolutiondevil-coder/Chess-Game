@@ -15,6 +15,7 @@ function canvasTex(n, draw) { const c = document.createElement('canvas'); c.widt
 const MARK = {
   fill: (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, n * .1, n / 2, n / 2, n * .72); a.addColorStop(0, 'rgba(255,255,255,.55)'); a.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = a; g.fillRect(n * .015, n * .015, n * .97, n * .97); },
   glow: (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n * .62); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.45, 'rgba(255,255,255,.8)'); a.addColorStop(1, 'rgba(255,255,255,.12)'); g.fillStyle = a; g.fillRect(0, 0, n, n); },
+  halo: (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); a.addColorStop(0, 'rgba(255,255,255,.34)'); a.addColorStop(.84, 'rgba(255,255,255,.34)'); a.addColorStop(.86, 'rgba(255,255,255,1)'); a.addColorStop(.95, 'rgba(255,255,255,1)'); a.addColorStop(.97, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, n, n); },
   frame: (g, n) => { g.strokeStyle = '#fff'; g.lineWidth = n * .055; g.lineCap = 'round'; const a = n * .07, b = n - a, l = n * .2; for (const [x, y, u, v] of [[a, a, 1, 1], [b, a, -1, 1], [b, b, -1, -1], [a, b, 1, -1]]) { g.beginPath(); g.moveTo(x + u * l, y); g.lineTo(x, y); g.lineTo(x, y + v * l); g.stroke(); } },
   shadow: (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, n * .12, n / 2, n / 2, n * .5); a.addColorStop(0, 'rgba(0,0,0,.62)'); a.addColorStop(.55, 'rgba(0,0,0,.36)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, n, n); },
 };
@@ -39,7 +40,7 @@ export class Scene3D {
     this.mir = new THREE.Group(); this.mir.scale.y = -1; this.board.add(this.mir);
     this.mg = new THREE.Group(); this.board.add(this.mg); this.dg = new THREE.Group(); this.s.add(this.dg);
     this.flip = false; this.show = true; this.ambient = true; this.dirty = true; this.shadowDirty = true; this.last = 0; this.frames = [];
-    this.rect = { x: 0, y: 0, w: 1, h: 1 }; this.mode = 'home'; this.pitch = null; this.az = 0; this.view = null; this.orbit = false;
+    this.rect = { x: 0, y: 0, w: 1, h: 1 }; this.mode = 'home'; this.pitch = null; this.az = 0; this.view = null; this.orbit = false; this.zoom = { k: 1, x: 0, y: 0 }; this.crop = false;
     this.tex = {}; for (const k in MARK) this.tex[k] = canvasTex(128, MARK[k]); for (const k in TARGET) this.tex['t' + k] = canvasTex(160, TARGET[k]);
     this.plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.uRefl = { value: this.rt.texture }; this.uRes = { value: new THREE.Vector2(1, 1) }; this.uK = { value: 1 };
@@ -110,27 +111,44 @@ export class Scene3D {
   // ---------- Камера ----------
   setRect(r) { this.rect = r; this.applyView(this.mode === 'play' && this.view ? 350 : 0); }
   setMode(m, ms = 1500) { this.mode = m; if (m === 'home') { this.az = 0; this.pitch = null; } this.applyView(ms); }
-  defPitch() { return (this.W / this.H < .85 ? 58 : 50) * Math.PI / 180; }
-  setCam(v) { const c = this.cam, cp = Math.cos(v.pitch); c.fov = v.fov; c.position.set(v.tx + Math.sin(v.az) * cp * v.d, v.ty + Math.sin(v.pitch) * v.d, v.tz + Math.cos(v.az) * cp * v.d); c.lookAt(v.tx, v.ty, v.tz); c.setViewOffset(this.W, this.H, -v.ox, -v.oy, this.W, this.H); c.updateMatrixWorld(); this.back.rotation.y = v.az * .9; this.back.position.x = v.tx; }
-  fit(pitch, az) {
-    const v = { pitch, az, d: 20, tx: 0, ty: 0, tz: 0, ox: 0, oy: 0, fov: 28 }, P = new THREE.Vector3(), r = this.rect, e = 4.66;
-    const pts = [[-e, 0, -e], [e, 0, -e], [-e, 0, e], [e, 0, e], [-3.5, 1.15, -3.5], [3.5, 1.15, -3.5], [-3.5, 1.15, 3.5], [3.5, 1.15, 3.5]];
-    let lo = 8, hi = 80, bb; const box = () => { this.setCam(v); bb = [1e9, 1e9, -1e9, -1e9]; for (const p of pts) { P.set(...p).project(this.cam); const x = (P.x + 1) / 2 * this.W, y = (1 - P.y) / 2 * this.H; bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)]; } };
-    for (let i = 0; i < 18; i++) { v.d = (lo + hi) / 2; box(); if (bb[2] - bb[0] > r.w || bb[3] - bb[1] > r.h) lo = v.d; else hi = v.d; }
-    v.d = hi; box(); v.ox = r.x + r.w / 2 - (bb[0] + bb[2]) / 2; v.oy = r.y + r.h / 2 - (bb[1] + bb[3]) / 2; return v;
+  get tall() { return this.W / this.H < .85; }
+  // raw: без доближаването. Доближаването е чисто екранно: точка p отива в k·p + (x, y)
+  setCam(v, raw) {
+    const c = this.cam, cp = Math.cos(v.pitch), z = raw || this.mode !== 'play' ? null : this.zoom, k = z ? z.k : 1, cx = this.W / 2, cy = this.H / 2, ox = z ? k * (cx + v.ox) + z.x - cx : v.ox, oy = z ? k * (cy + v.oy) + z.y - cy : v.oy;
+    c.fov = v.fov; c.zoom = k; c.position.set(v.tx + Math.sin(v.az) * cp * v.d, v.ty + Math.sin(v.pitch) * v.d, v.tz + Math.cos(v.az) * cp * v.d); c.lookAt(v.tx, v.ty, v.tz); c.setViewOffset(this.W, this.H, -ox, -oy, this.W, this.H); c.updateMatrixWorld(); this.back.rotation.y = v.az * .9; this.back.position.x = v.tx;
   }
+  setZoom(z) { this.zoom = z; this.dirty = true; }
+  // Дъската запълва мястото. Когато полетата биха станали под 54 px, страничната рамка излиза извън екрана
+  fit(pitch, az) {
+    const v = { pitch, az, d: 20, tx: 0, ty: 0, tz: 0, ox: 0, oy: 0, fov: this.tall ? 20 : 28 }, P = new THREE.Vector3(), r = this.rect, span = (pts, ax) => { let a = 1e9, b = -1e9; for (const p of pts) { P.set(...p).project(this.cam); const q = ax ? (1 - P.y) / 2 * this.H : (P.x + 1) / 2 * this.W; a = Math.min(a, q); b = Math.max(b, q); } return [a, b]; };
+    const solve = crop => {
+      const e = crop ? 4.05 : 4.66, z = crop ? 4 : e, wide = [[-e, 0, -z], [e, 0, -z], [-e, 0, z], [e, 0, z], [-3.5, 1.15, -3.5], [3.5, 1.15, -3.5], [-3.5, 1.15, 3.5], [3.5, 1.15, 3.5]], x = crop && !az ? 0 : e, high = [[-x, 0, -4.4], [x, 0, -4.4], [-x, 0, 4.66], [x, 0, 4.66], [-Math.min(x, 3.5), 1.3, -3.5], [Math.min(x, 3.5), 1.3, -3.5]];
+      let lo = 6, hi = 110, X0, Y0; v.ox = v.oy = 0; const box = () => { this.setCam(v, true); X0 = span(wide, 0); Y0 = span(high, 1); };
+      for (let i = 0; i < 18; i++) { v.d = (lo + hi) / 2; box(); if (X0[1] - X0[0] > r.w || Y0[1] - Y0[0] > r.h) lo = v.d; else hi = v.d; }
+      v.d = hi; box(); v.ox = r.x + r.w / 2 - (X0[0] + X0[1]) / 2; v.oy = r.y + r.h / 2 - (Y0[0] + Y0[1]) / 2; const q = span([[-4, 0, 4], [4, 0, 4]], 0); return { unit: (q[1] - q[0]) / 8, full: X0[1] - X0[0] > r.w - 3 };
+    };
+    let o = solve(false); v.crop = o.unit < 54; if (v.crop) o = solve(true); v.full = o.full; return v;
+  }
+  // На висок екран се избира ъгълът, при който дъската стига до двата края
+  best() { if (this.pitch != null) return this.fit(this.pitch, this.az); if (!this.tall) return this.fit(50 * Math.PI / 180, this.az); let v; for (const a of [60, 57, 54, 51, 48]) { v = this.fit(a * Math.PI / 180, this.az); if (v.full) break; } return v; }
   homeView() {
     const tall = this.W / this.H < .85, r = this.rect;
     const v = tall ? { pitch: .12, az: .30, d: 9.2, tx: -.42, ty: 1.34, tz: 3.4, fov: 40 } : { pitch: .13, az: .30, d: 8.4, tx: -.3, ty: 1.02, tz: 3.2, fov: 34 };
     v.ox = r.x + r.w / 2 - this.W / 2; v.oy = r.y + r.h / 2 - this.H / 2; return v;
   }
   applyView(ms) {
-    if (!this.W) return; const to = this.mode === 'home' ? this.homeView() : this.fit(this.pitch ?? this.defPitch(), this.az), from = this.view; this.viewTween?.stop();
+    if (!this.W) return; const to = this.mode === 'home' ? this.homeView() : this.best(), from = this.view; this.viewTween?.stop(); if (this.mode === 'play') { this.crop = !!to.crop; this.label(); } delete to.crop; delete to.full;
     if (!ms || !from || document.hidden) { this.view = to; this.setCam(to); this.dirty = true; return; }
     const a = { ...from }; this.setCam(from); this.viewTween = this.tween(ms, t => { const k = ease(t); for (const q in to) this.view[q] = lerp(a[q], to[q], k); this.view = { ...this.view }; }); this.view = { ...from };
   }
-  orbitBy(dx, dy) { if (this.mode === 'home') return; this.az = Math.max(-.6, Math.min(.6, this.az - dx * .006)); this.pitch = Math.max(.6, Math.min(1.5, (this.pitch ?? this.defPitch()) + dy * .005)); this.applyView(0); }
+  orbitBy(dx, dy) { if (this.mode === 'home') return; this.az = Math.max(-.6, Math.min(.6, this.az - dx * .006)); this.pitch = Math.max(.6, Math.min(1.5, (this.pitch ?? this.view.pitch) + dy * .005)); this.applyView(0); }
   resetOrbit() { this.az = 0; this.pitch = null; this.applyView(500); }
+
+  // Числата на редовете, когато рамката с тях е извън екрана
+  label() {
+    if (!this.nums) { const mk = flip => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const draw = () => { const g = c.getContext('2d'); g.clearRect(0, 0, 128, 1024); g.font = '40px "Yeseva One", serif'; g.textBaseline = 'top'; g.lineWidth = 7; g.lineJoin = 'round'; for (let i = 0; i < 8; i++) { const n = flip ? i + 1 : 8 - i; g.strokeStyle = 'rgba(45,8,24,.62)'; g.strokeText(n, 9, i * 128 + 8); g.fillStyle = '#fffaf2'; g.fillText(n, 9, i * 128 + 8); } t.needsUpdate = true; this.dirty = true; }; draw(); document.fonts?.load('40px "Yeseva One"', '1').then(draw).catch(() => { }); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.position.set(flip ? 3.5 : -3.5, .01, 0); if (flip) m.rotation.y = Math.PI; m.renderOrder = 2; this.board.add(m); return m; }; this.nums = [mk(false), mk(true)]; }
+    this.nums[0].visible = this.crop && !this.flip; this.nums[1].visible = this.crop && this.flip; this.dirty = true;
+  }
 
   // ---------- Фигури ----------
   makePiece(code, sq) {
@@ -159,8 +177,14 @@ export class Scene3D {
     if (m.promo) { this.dropPiece(p); const n = this.makePiece(m.promo | p.c << 3, m.to); this.pieces.set(m.to, n); this.burst(m.to, this.T.rose, 40, 1.6); n.g.scale.setScalar(.2); await new Promise(r => this.tween(620, t => { const k = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; n.g.scale.setScalar(Math.max(.2, k)); n.mesh.rotation.y = (1 - out3(t)) * 5; }, r)); }
   }
   lift(sq) { if (this.up === sq) return; const o = this.pieces.get(this.up); this.up = sq; if (o && !o.drag) { const y = o.g.position.y; this.tween(140, t => { if (this.up !== o.sq && !o.drag) o.g.position.y = y * (1 - t); }); } const p = this.pieces.get(sq); if (p) { const y = p.g.position.y; this.tween(170, t => { if (this.up === p.sq && !p.drag) p.g.position.y = lerp(y, .24, out3(t)); }); } }
-  drag(sq, cx, cy) { const p = this.pieces.get(sq); if (!p) return; const w = this.ray(cx, cy, .35); if (!w) return; p.drag = true; p.g.position.set(w.x, .5, w.z); this.dirty = this.shadowDirty = true; }
+  drag(sq, cx, cy, touch) { const p = this.pieces.get(sq); if (!p) return; const w = this.ray(cx, cy - (touch ? 30 : 0), touch ? .6 : .35); if (!w) return; p.drag = true; p.g.position.set(w.x, touch ? .75 : .5, w.z); this.dirty = this.shadowDirty = true; }
   undrag(sq, back = true) { const p = this.pieces.get(sq); if (!p) return; p.drag = false; if (back) this.slide(p, sq, 200, .02); }
+
+  // Полето, на което ще падне фигурата
+  hover(sq, touch) {
+    if (sq === this.hovSq) return; this.hovSq = sq; if (!this.hov) { const m = (tex, y, k, o, color) => { const q = new THREE.Mesh(this.plane, new THREE.MeshBasicMaterial({ map: this.tex[tex], color, transparent: true, opacity: o, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); q.position.y = y; q.scale.setScalar(k); q.renderOrder = 3; return q; }; this.hov = new THREE.Group(); this.hov.add(m('halo', .03, 2.5, .95, '#fff6d8'), m('fill', .026, 1, .7, '#ffcf4a'), m('frame', .034, 1.02, 1, '#ffffff')); this.board.add(this.hov); }
+    this.hov.visible = sq >= 0; if (sq >= 0) { this.hov.position.set(X(sq), 0, Z(sq)); this.hov.children[0].visible = !!touch; } this.dirty = true;
+  }
 
   // ---------- Маркери ----------
   mark(tex, sq, color, op, { y = .006, k = 1, order = 1 } = {}) { const m = new THREE.Mesh(this.plane, new THREE.MeshBasicMaterial({ map: this.tex[tex], color, transparent: true, opacity: op, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.position.set(X(sq), y, Z(sq)); m.scale.setScalar(k); m.renderOrder = order; this.mg.add(m); this.marks.push(m); return m; }
@@ -169,7 +193,7 @@ export class Scene3D {
     for (const s of M.last || []) this.mark('fill', s, n ? '#ffe9a8' : '#ffd45e', n ? .30 : .42);
     for (const s of M.good || []) this.mark('fill', s, '#23c47c', .55); for (const s of M.danger || []) this.mark('glow', s, '#ff3448', .62); for (const s of M.focus || []) { this.mark('fill', s, '#ffe27a', .42); this.mark('frame', s, '#fffbe8', 1, { y: .012 }); }
     if (M.check >= 0) this.mark('glow', M.check, '#ff1f3d', .85).userData.pulse = 1; if (M.sel >= 0) { this.mark('fill', M.sel, '#ffe27a', .55); this.mark('frame', M.sel, '#fffdf0', 1, { y: .012 }); }
-    for (const t of M.targets || []) this.mark('t' + (t.cap ? 'cap' + (t.grade || '') : t.grade || 'move'), t.sq, '#ffffff', 1, { y: .02, k: t.cap ? 1.04 : 1, order: 4 });
+    for (const t of M.targets || []) this.mark('t' + (t.cap ? 'cap' + (t.grade || '') : t.grade || 'move'), t.sq, '#ffffff', 1, { y: .02, k: t.cap ? 1.04 : 1.12, order: 4 }).material.depthTest = !(HEIGHT[this.pieces.get(t.sq + (this.flip ? 16 : -16))?.t] > 1);
     this.lift(M.sel ?? -1);
     for (const a of this.arrows) { this.mg.remove(a); a.traverse(o => { o.geometry?.dispose(); }); } this.arrows = (M.arrows || []).map(a => this.arrow(a)); this.dirty = this.shadowDirty = true;
     const R = new Set(M.roses || []); for (const x of [...this.roses]) if (!R.has(x.sq)) { this.roses.splice(this.roses.indexOf(x), 1); this.burst(x.sq, this.T.rose, 14, .8); this.tween(260, t => x.m.scale.setScalar(Math.max(.01, .62 * (1 - t))), () => this.board.remove(x.m)); }
@@ -187,18 +211,15 @@ export class Scene3D {
   }
   shower() { for (let i = this.AMB; i < this.N; i++) { const p = this.P[i]; p.life = 1; p.p.set((Math.random() - .5) * 11, 3.5 + Math.random() * 6, (Math.random() - .5) * 10); p.v.set((Math.random() - .5) * .8, -.6 - Math.random(), (Math.random() - .5) * .8); p.s = .9 + Math.random() * .9; } }
 
-  setFlip(f, ms = 900) { if (f === this.flip) return; this.flip = f; const a = this.board.rotation.y, b = f ? Math.PI : 0; if (!ms) { this.board.rotation.y = b; this.dirty = this.shadowDirty = true; return; } this.tween(ms, t => { this.board.rotation.y = lerp(a, b, ease(t)); }); }
+  setFlip(f, ms = 900) { if (f === this.flip) return; this.flip = f; if (this.nums) this.label(); const a = this.board.rotation.y, b = f ? Math.PI : 0; if (!ms) { this.board.rotation.y = b; this.dirty = this.shadowDirty = true; return; } this.tween(ms, t => { this.board.rotation.y = lerp(a, b, ease(t)); }); }
   setVisible(v) { this.show = v; this.board.visible = v; this.dirty = this.shadowDirty = true; }
 
   // ---------- Посочване ----------
   ray(cx, cy, y = 0) { const r = new THREE.Raycaster(); this.setCam(this.view); r.setFromCamera(new THREE.Vector2(cx / this.W * 2 - 1, 1 - cy / this.H * 2), this.cam); const o = new THREE.Vector3(); return r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), o) ? this.board.worldToLocal(o) : null; }
   project(sq, h = 0) { const v = this.board.localToWorld(new THREE.Vector3(X(sq), h, Z(sq))); this.setCam(this.view); v.project(this.cam); return { x: (v.x + 1) / 2 * this.W, y: (1 - v.y) / 2 * this.H }; }
-  // Най-близкият разумен квадрат: own = мои фигури, targets = позволени ходове
-  pick(cx, cy, own = [], targets = []) {
-    let best = -1, bd = 1e9; const unit = Math.abs(this.project(3).x - this.project(4).x), C = (sq, h, w) => { const p = this.project(sq, h), d = Math.hypot(p.x - cx, p.y - cy) * w; if (d < bd) { bd = d; best = sq; } };
-    for (const s of targets) { C(s, 0, 1); const p = this.pieces.get(s); if (p) C(s, HEIGHT[p.t] * .55, 1); } for (const s of own) { const p = this.pieces.get(s); C(s, .05, 1); C(s, p ? HEIGHT[p.t] * .6 : .3, 1); }
-    if (best >= 0 && bd < unit * .74) return best; const w = this.ray(cx, cy); if (!w) return -1; const f = Math.floor(w.x + 4), r = Math.floor(4 - w.z); return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 16 + f : -1;
-  }
+  // Точното поле под пръста
+  at(cx, cy) { const w = this.ray(cx, cy); if (!w) return -1; const f = Math.floor(w.x + 4), r = Math.floor(4 - w.z); return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 16 + f : -1; }
+  body(sq) { const p = this.pieces.get(sq); return p ? HEIGHT[p.t] * .55 : 0; }
 
   // ---------- Цикъл ----------
   tween(ms, fn, done) { const o = { t0: 0, ms, fn, done, stop: () => this.tweens.delete(o) }; this.tweens.add(o); this.dirty = true; if (document.hidden) { this.tweens.delete(o); fn(1); done?.(); } return o; }

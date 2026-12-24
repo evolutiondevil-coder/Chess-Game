@@ -1,6 +1,6 @@
 // Запазен прогрес и настройки (само на това устройство)
 const KEY = 'tsaritsa.v1';
-const DEF = { name: '', gift: { from: '', text: '', to: '', seen: true }, first: true, theme: 'dawn', view: '3d', sound: true, music: false, haptics: true, quality: 'high', petals: true,
+const DEF = { name: '', gift: { from: '', text: '', to: '', seen: true }, first: true, tipZoom: false, theme: 'dawn', view: '3d', sound: true, music: false, haptics: true, quality: 'high', petals: true,
   help: { warn: true, colors: true, threats: true }, lessons: {}, puzzles: {}, daily: {}, levels: {}, coachLevel: 1, soloLevel: 1, row: 0, game: null, played: 0, best: 0, skipVersion: '' };
 const merge = (d, s) => { const o = { ...d }; for (const k in s) o[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && s[k] && typeof s[k] === 'object' ? { ...d[k], ...s[k] } : s[k]; return o; };
 let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* няма достъп до паметта */ }
