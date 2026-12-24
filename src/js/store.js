@@ -1,12 +1,13 @@
 // Запазен прогрес и настройки (само на това устройство)
 const KEY = 'tsaritsa.v1';
-const DEF = { name: '', gift: { from: '', text: '', to: '', seen: true }, first: true, tipZoom: false, theme: 'dawn', view: '3d', sound: true, music: false, haptics: true, quality: 'high', petals: true,
+const DEF = { name: '', gift: { from: '', text: '', to: '', seen: true }, first: true, tipZoom: false, look: 0, theme: 'wood', view: '3d', sound: true, music: false, haptics: true, quality: 'high', petals: true,
   help: { warn: true, colors: true, threats: true }, lessons: {}, puzzles: {}, daily: {}, levels: {}, coachLevel: 1, soloLevel: 1, row: 0, game: null, played: 0, best: 0, skipVersion: '' };
 const merge = (d, s) => { const o = { ...d }; for (const k in s) o[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && s[k] && typeof s[k] === 'object' ? { ...d[k], ...s[k] } : s[k]; return o; };
 let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* няма достъп до паметта */ }
 export const S = merge(DEF, raw || {});
+if (raw && !raw.theme) S.theme = 'dawn'; // преди „Класика“ играта започваше със „Зора“
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* играта работи и без запис */ } };
-export const reset = () => { const keep = { name: S.name, gift: S.gift, theme: S.theme, first: false }; for (const k in S) delete S[k]; Object.assign(S, merge(DEF, keep)); save(); };
+export const reset = () => { const keep = { name: S.name, gift: S.gift, theme: S.theme, view: S.view, look: S.look, tipZoom: S.tipZoom, first: false }; for (const k in S) delete S[k]; Object.assign(S, merge(DEF, keep)); save(); };
 
 // Точки -> етап на розата (1..8)
 const STEP = [0, 8, 24, 48, 84, 130, 190, 270];

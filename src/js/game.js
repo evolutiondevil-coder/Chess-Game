@@ -1,7 +1,7 @@
 // Партиите: с учител, без помощ и за двама. След края: преглед с обяснения.
 import { Position, START, uci, mFrom, mTo, mPromo, mFlag, MATE, nm, K } from './core.js';
 import { ask, abort } from './brain.js'; import { V } from './view.js'; import { S, save, STAGE, stage, points } from './store.js'; import { sfx, buzz } from './audio.js'; import { ART } from './art.js';
-import { $, $$, app, acts, screen, rectOf, modal, toast, say, mood, fly, land, wait, setBack, esc, coachBox, btn, vbtn, ibtn, abtn, head, closeAll, dock, zbtn, zoomTip } from './ui.js';
+import { $, $$, app, acts, screen, rectOf, modal, toast, say, mood, fly, land, wait, setBack, esc, coachBox, btn, vbtn, ibtn, abtn, head, closeAll, dock, zbtn, vsw, zoomTip } from './ui.js';
 import * as C from './coach.js'; import { ic, plant } from './draw.js';
 
 export const LV = [null, ['Семенце', 'Често греши. Чудесно за първите победи.'], ['Кълн', 'Вижда само най-простите заплахи.'], ['Листенце', 'Взима фигури, оставени без защита.'], ['Пъпка', 'Мисли един ход напред.'], ['Цвят', 'Не прощава лесните грешки.'], ['Бодил', 'Остър и хитър, обича тактиките.'], ['Градинар', 'Играе здраво и търпеливо.'], ['Царица', 'Най-силната игра, без компромис.']];
@@ -21,8 +21,8 @@ export function startGame(o, exit) {
   const p = new Position(o.fen || START); for (const u of o.moves || []) p.make(p.find(u)); abort();
   G = { mode: o.mode, me: o.me ?? 0, level: o.level || 1, start: o.fen || START, moves: [...(o.moves || [])], p, clock: o.clock || null, auto: o.auto || false, over: false, tok: 0, evals: null, exit, hints: 0, bad: 0, free: !!o.fen };
   const coach = G.mode === 'coach', duo = G.mode === 'duo', L = LV[G.level];
-  const title = coach ? 'Игра с учител' : duo ? 'Игра за двама' : 'Без помощ', sub = duo ? 'На едно устройство' : `Ниво ${G.level} · ${L[0]}`;
-  const st = screen('play m-' + G.mode, `${head(title, sub, ibtn('view', V.two ? 'cube' : 'grid', 'Смени 2D или 3D изглед') + ibtn('gmenu', 'menu', 'Меню'))}
+  const title = coach ? 'Игра с учител' : duo ? 'За двама' : 'Без помощ', sub = duo ? 'На едно устройство' : `Ниво ${G.level} · ${L[0]}`;
+  const st = screen('play m-' + G.mode, `${head(title, sub, vsw() + ibtn('gmenu', 'menu', 'Меню'))}
     <div class="strip opp"></div><div class="stage"></div><div class="strip me"></div>
     <div class="moves" tabindex="0" aria-label="Списък с ходове"></div>${coach || duo ? coachBox : ''}
     <nav class="acts">${coach ? abtn('hint', 'bulb', 'Подсказка') + abtn('threats', 'eye', 'Заплахи') + abtn('undo', 'undo', 'Върни') + zbtn() : duo ? abtn('undo', 'undo', 'Върни') + zbtn() + abtn('auto', 'spin', 'Авто завъртане', G.auto ? 'on' : '') + abtn('resign', 'flag', 'Край') : zbtn() + abtn('draw', 'check', 'Реми') + abtn('resign', 'flag', 'Предай се')}</nav>`);
@@ -89,7 +89,6 @@ acts.takeback = () => { if (!G?.wait) return; const w = G.wait; G.wait = null; G
 acts.undo = () => { if (!G || G.wait) return G && acts.takeback(); if (G.busy || G.over) return; const need = G.mode === 'duo' ? 1 : G.p.side === G.me ? 2 : 1; if (G.moves.length < need) return toast('Няма ход за връщане'); if (G.mode !== 'duo' && !mineTurn()) abort(); G.tok++; for (let i = 0; i < need; i++) { G.p.unmake(); G.moves.pop(); } G.evals = null; land(); V.setPieces(G.p.b, true); if (G.mode === 'duo' && G.auto) V.setFlip(G.p.side === 1); turn(true); };
 acts.flip = () => { V.setFlip(!V.flip); if (G) strips(); };
 acts.auto = (d, b) => { G.auto = !G.auto; b.classList.toggle('on', G.auto); toast(G.auto ? 'Дъската ще се завърта към играча на ход' : 'Дъската остава на място'); if (G.auto) { V.setFlip(G.p.side === 1); strips(); } };
-acts.view = (d, b) => { V.toggle(); b.innerHTML = ic[V.two ? 'cube' : 'grid']; save(); };
 acts.hint = async () => {
   if (!G || !mineTurn() || G.wait) return; if (!G.evals) { say('Мисля…', { m: 'think' }); for (let i = 0; i < 30 && G && !G.evals; i++) await wait(100); if (!G?.evals) return; }
   const e = G.evals.list[0], m = G.p.find(e.move), f = mFrom(m), t = mTo(m), T = C.motifs(G.p, m); G.hints++;
@@ -121,7 +120,7 @@ async function finish(r) {
 let R = null;
 async function review() {
   const g = G; R = { g, i: g.moves.length, data: [], pos: [new Position(g.start)] }; const q = new Position(g.start); for (const u of g.moves) { q.make(q.find(u)); R.pos.push(q.clone()); } const me = R;
-  const st = screen('play review', `${head('Преглед', 'Жужи анализира партията…', ibtn('view', V.two ? 'cube' : 'grid', 'Смени изглед'))}<div class="stage"></div><div class="graph"></div>${coachBox}<nav class="acts">${abtn('rfirst', 'first', 'Начало')}${abtn('rprev', 'back', 'Назад')}${abtn('rnext', 'next', 'Напред')}${abtn('rkey', 'flag', 'Грешка')}${abtn('rplay', 'undo', 'Играй оттук')}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); graph(); }; V.enter(rectOf(st, 4)); setBack(() => { R = null; quit(); }); show(); say('Разглеждам ходовете един по един…', { m: 'think' });
+  const st = screen('play review', `${head('Преглед', 'Жужи анализира партията…', vsw())}<div class="stage"></div><div class="graph"></div>${coachBox}<nav class="acts">${abtn('rfirst', 'first', 'Начало')}${abtn('rprev', 'back', 'Назад')}${abtn('rnext', 'next', 'Напред')}${abtn('rkey', 'flag', 'Грешка')}${abtn('rplay', 'undo', 'Играй оттук')}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); graph(); }; V.enter(rectOf(st, 4)); setBack(() => { R = null; quit(); }); show(); say('Разглеждам ходовете един по един…', { m: 'think' });
   for (let i = 0; i < g.moves.length; i++) { const a = await ask({ type: 'all', fen: g.start, moves: g.moves.slice(0, i), depth: 4, time: 260 }); if (R !== me) return; const e = a.list.find(x => x.move === g.moves[i]) || a.list[0], s = R.pos[i].side ? -1 : 1; R.data[i] = { top: a.list[0], e, loss: a.list[0].score - e.score, g: C.grade(a.list[0].score - e.score, a.list[0].score, e.score), w: s * e.score }; $('.hd p', app).textContent = `Анализ: ${Math.round((i + 1) / g.moves.length * 100)}%`; if (i % 3 === 0) graph(); }
   const mine = R.data.filter((d, i) => g.mode === 'duo' || i % 2 === g.me), good = mine.filter(d => d.g === 'best' || d.g === 'good').length, bad = R.data.map((d, i) => ({ d, i })).filter(x => (g.mode === 'duo' || x.i % 2 === g.me) && x.d.g === 'blunder'); R.keys = bad.sort((a, b) => b.d.loss - a.d.loss).slice(0, 5).map(x => x.i).sort((a, b) => a - b); graph(); $('.hd p', app).textContent = `${good} от ${mine.length} силни хода`; say(R.keys.length ? `Имаше ${R.keys.length === 1 ? 'един важен момент' : R.keys.length + ' важни момента'}. Натисни „Грешка“, за да ги разгледаме.` : 'Прекрасна партия, без нито една голяма грешка!', { m: R.keys.length ? 'happy' : 'joy' });
 }

@@ -91,12 +91,14 @@ class Builder {
   }
 }
 
+// Халките: метални при фигурите рози, от същото дърво при „Стаунтън“
+let TRIM = 1;
 // Обща основа: широка стъпка, златен кант, „възглавничка“, извита талия
 function foot(b, R, h) {
   const ao = (u, v, p) => .55 + .45 * ss(0, .09, p[1]);
   b.lathe([[0, 0], [R - .012, 0], [R, .012]], { raw: true, ao });
   b.lathe([[R, .012], [R + .004, .035], [R - .004, .062]], { ao });
-  b.ring(R - .010, .072, .0165);
+  b.ring(R - .010, .072, .0165, { gold: TRIM });
   b.lathe([[R - .016, .082], [R - .022, .105], [R - .055, .138], [R - .1, .158]], { ao: () => .95 });
   b.lathe([[R - .1, .158], [R - .115, .164], [R - .122, .175 + h]], { ao: () => .8 });
 }
@@ -104,7 +106,7 @@ function foot(b, R, h) {
 function pawn() {
   const b = new Builder(); foot(b, .29, 0);
   b.lathe([[.168, .175], [.148, .215], [.112, .29], [.092, .37], [.092, .43], [.108, .468]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.128, .474, .016);
+  b.ring(.128, .474, .016, { gold: TRIM });
   b.lathe([[.108, .468], [.14, .474], [.15, .487], [.13, .502], [.085, .512]], {});
   // Розова пъпка: стегнати листенца, усукани нагоре
   const bud = (f, y, r, v) => { const t = Math.max(0, (y - .5) / .3), w = Math.abs(Math.sin(1.5 * (f + t * 2.1))) ** .5; const k = ss(.12, .45, t) * (1 - ss(.97, 1.05, t) * .5); return [r * (1 - .085 * k * (1 - w) * 1.6 + .02 * k), y]; };
@@ -112,10 +114,29 @@ function pawn() {
   return b.done();
 }
 
+// „Стаунтън“: гладка глава-топка, корона със зъбци и цепка на офицера, както на турнирите
+function pawnS() {
+  const b = new Builder(); foot(b, .29, 0); const ao = (u, v) => .8 + .2 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2);
+  b.lathe([[.168, .175], [.146, .215], [.108, .29], [.084, .37], [.078, .43], [.09, .478]], { ao });
+  b.lathe([[.09, .478], [.15, .486], [.166, .5], [.15, .515], [.1, .528]], { ao: () => .92 });
+  b.ball(.152, .655, { seg: 34 }); return b.done();
+}
+function queenS() {
+  const b = new Builder(); foot(b, .345, .005); const ao = (u, v) => .8 + .2 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2);
+  b.lathe([[.223, .18], [.196, .225], [.146, .33], [.108, .47], [.092, .62], [.096, .73], [.12, .80]], { ao });
+  b.ring(.150, .786, .018, { gold: TRIM }); b.ring(.126, .845, .014, { gold: TRIM });
+  b.lathe([[.12, .80], [.166, .79], [.18, .806], [.158, .824], [.12, .834], [.112, .85], [.118, .87]], {});
+  // Корона: разширена чаша с осем зъбеца
+  const cut = (f, y, r) => { const t = ss(1.0, 1.115, y), w = Math.abs(Math.cos(4 * f)) ** .7; return [r * (1 - .035 * t * (1 - w)), y - .062 * ss(1.06, 1.12, y) * (1 - w)]; };
+  b.lathe([[.118, .87], [.132, .93], [.166, 1.01], [.206, 1.08], [.232, 1.122], [.226, 1.134], [.204, 1.122], [.18, 1.085]], { seg: 96, mod: cut, ao: (u, v) => v > .8 ? .72 : .84 + .16 * v });
+  b.lathe([[.19, 1.075], [.165, 1.125], [.115, 1.165], [.055, 1.184], [0, 1.188]], { ao: (u, v) => .62 + .38 * v });
+  b.ball(.058, 1.222, { gold: 1 }); return b.done();
+}
+
 function rook() {
   const b = new Builder(); foot(b, .325, 0);
   b.lathe([[.203, .175], [.188, .215], [.17, .30], [.162, .40], [.166, .50], [.186, .56]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.204, .570, .018);
+  b.ring(.204, .570, .018, { gold: TRIM });
   b.lathe([[.186, .56], [.215, .568], [.226, .582], [.226, .60]], {});
   b.lathe([[.226, .60], [.232, .612], [.236, .66], [.24, .70]], {});
   const Ro = .24, Ri = .158, y0 = .70, y1 = .815, n = 6, gap = .2;
@@ -132,14 +153,14 @@ function rook() {
     for (const [f, fl] of [[a0, false], [a1, true]]) b.surf((u, v) => P(Ro + (Ri - Ro) * u, f, y0 + (y1 - bv - y0) * v), 1, 1, { flip: !fl, ao: (u, v) => .65 + .35 * v });
   }
   b.lathe([[Ri, y0], [Ri, .655]], { raw: true, ao: () => .55 });
-  b.lathe([[Ri, .655], [0, .655]], { raw: true, gold: 1, ao: (u, v) => .5 + .4 * v });
+  b.lathe([[Ri, .655], [0, .655]], { raw: true, gold: TRIM, ao: (u, v) => .5 + .4 * v });
   return b.done();
 }
 
 function knight() {
   const b = new Builder(); foot(b, .325, 0);
   b.lathe([[.203, .175], [.214, .19], [.21, .212], [.18, .222], [0, .226]], {});
-  b.ring(.208, .194, .016);
+  b.ring(.208, .194, .016, { gold: TRIM });
   b.raw(MESH.knight);
   return b.done();
 }
@@ -147,7 +168,7 @@ function knight() {
 function bishop() {
   const b = new Builder(); foot(b, .315, 0);
   b.lathe([[.193, .175], [.17, .215], [.128, .30], [.098, .41], [.088, .52], [.096, .585], [.116, .615]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.142, .616, .017);
+  b.ring(.142, .616, .017, { gold: TRIM });
   b.lathe([[.116, .615], [.158, .622], [.17, .636], [.15, .652], [.1, .662], [.08, .675]], {});
   b.raw(MESH.bishop);
   b.ball(.040, 1.118, { gold: 1 });
@@ -157,7 +178,7 @@ function bishop() {
 function queen() {
   const b = new Builder(); foot(b, .345, .005);
   b.lathe([[.223, .18], [.196, .225], [.148, .33], [.112, .47], [.096, .62], [.098, .73], [.12, .80]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.150, .786, .018); b.ring(.126, .845, .014);
+  b.ring(.150, .786, .018, { gold: TRIM }); b.ring(.126, .845, .014, { gold: TRIM });
   b.lathe([[.12, .80], [.166, .79], [.18, .806], [.158, .824], [.12, .834], [.112, .85], [.12, .87]], {});
   // Корона: три венеца листенца на разцъфнала роза
   const layer = (n, ph, pts, lift, flare, cusp) => b.lathe(pts, {
@@ -176,14 +197,14 @@ function queen() {
 function king() {
   const b = new Builder(); foot(b, .355, .01);
   b.lathe([[.233, .185], [.208, .235], [.162, .35], [.128, .50], [.112, .67], [.116, .80], [.142, .885]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.170, .874, .019); b.ring(.144, .94, .015);
+  b.ring(.170, .874, .019, { gold: TRIM }); b.ring(.144, .94, .015, { gold: TRIM });
   b.lathe([[.142, .885], [.186, .878], [.202, .896], [.178, .916], [.138, .928], [.13, .945], [.14, .965]], {});
   // Чашка на короната с плитки ребра
   const rib = (f, y, r) => { const t = ss(.98, 1.1, y) * (1 - ss(1.19, 1.215, y)); return [r * (1 - .035 * t * (1 - Math.abs(Math.cos(4 * f)) ** .6)), y]; };
   b.lathe([[.14, .965], [.158, 1.03], [.186, 1.11], [.204, 1.175], [.206, 1.2]], { seg: 48, mod: rib, ao: (u, v) => .8 + .2 * v });
-  b.ring(.2, 1.206, .018);
+  b.ring(.2, 1.206, .018, { gold: TRIM });
   b.lathe([[.196, 1.212], [.18, 1.245], [.138, 1.285], [.082, 1.312], [.04, 1.322]], {});
-  b.ring(.046, 1.325, .017);
+  b.ring(.046, 1.325, .017, { gold: TRIM });
   // Кръст с разширени рамене
   const a = .017, w = .044, c = [], y = 1.448, L = .098, D = .118;
   const arm = (dx, dy, l) => { const px = -dy, py = dx; for (const [s, k] of [[-a, a], [-w, l], [w, l], [a, a]]) c.push([dx * k + px * s, y + dy * k + py * s]); };
@@ -193,18 +214,20 @@ function king() {
 }
 
 export const HEIGHT = [0, .80, 1.12, 1.16, .82, 1.17, 1.56];
-export function buildPieces() { return [null, pawn(), knight(), bishop(), rook(), queen(), king()]; }
+export function buildPieces(set = 'rose') { const w = set === 'staunton'; TRIM = w ? 0 : 1; return [null, w ? pawnS() : pawn(), knight(), bishop(), rook(), w ? queenS() : queen(), king()]; }
 
 // Един материал за цялата фигура: атрибутът aux.x превключва между порцелан и метал, aux.y е засенчване
-export function pieceMaterial({ color, rough = .28, coat = .6, coatRough = .12, sheen = 0, sheenColor = '#ffffff', metal = '#d9a65a', metalRough = .22, env = 1 }) {
+export function pieceMaterial({ color, rough = .28, coat = .6, coatRough = .12, sheen = 0, sheenColor = '#ffffff', metal = '#d9a65a', metalRough = .22, env = 1, grain = 0, edge = 0 }) {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0, clearcoat: coat, clearcoatRoughness: coatRough, envMapIntensity: env, side: THREE.FrontSide });
   if (sheen) { m.sheen = sheen; m.sheenColor = new THREE.Color(sheenColor); m.sheenRoughness = .5; }
-  m.userData.metal = { value: new THREE.Color(metal) }; m.userData.mr = { value: metalRough };
+  m.userData.metal = { value: new THREE.Color(metal) }; m.userData.mr = { value: metalRough }; m.userData.gr = { value: grain }; m.userData.ed = { value: edge };
   m.onBeforeCompile = s => {
-    s.uniforms.uMetal = m.userData.metal; s.uniforms.uMR = m.userData.mr;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vAux;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAux = aux;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux; uniform vec3 uMetal; uniform float uMR;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat gk = step(.5, vAux.x); diffuseColor.rgb = mix(diffuseColor.rgb, uMetal, gk) * mix(vec3(1.), vec3(vAux.y), .75);')
+    s.uniforms.uMetal = m.userData.metal; s.uniforms.uMR = m.userData.mr; s.uniforms.uGrain = m.userData.gr; s.uniforms.uEdge = m.userData.ed;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vAux; varying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAux = aux; vObj = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux; varying vec3 vObj; uniform vec3 uMetal; uniform float uMR, uGrain, uEdge;')
+      // Ръбът отделя фигурата от поле със същия цвят: по-тъмен при белите, по-светъл при черните
+      .replace('#include <opaque_fragment>', 'float ef = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.2); outgoingLight *= 1. - max(uEdge, 0.) * ef; outgoingLight += max(-uEdge, 0.) * ef * vec3(1., .93, .84);\n#include <opaque_fragment>')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uGrain > 0.) { vec3 q = vObj; float w = q.x + q.z * .45 + .05 * sin(q.y * 4.6 + q.z * 5.) + .025 * sin(q.y * 11. + q.x * 9.); float g = .5 + .5 * sin(w * 58.), h = .5 + .5 * sin(w * 21. + 1.7 + sin(q.y * 3.)); diffuseColor.rgb *= 1. + uGrain * (.35 - .75 * g * g * h - .35 * h); }\nfloat gk = step(.5, vAux.x); diffuseColor.rgb = mix(diffuseColor.rgb, uMetal, gk) * mix(vec3(1.), vec3(vAux.y), .75);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, uMR, gk);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1., gk);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vAux.y; reflectedLight.indirectSpecular *= mix(1., vAux.y, .8);\n#if defined(USE_CLEARCOAT)\nclearcoatSpecularIndirect *= vAux.y * (1. - gk);\n#endif');

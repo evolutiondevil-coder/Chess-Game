@@ -1,4 +1,20 @@
 // Генериран от tools/gen-art.mjs
+import wood_w1 from '../assets/p-wood-w1.webp';
+import wood_w2 from '../assets/p-wood-w2.webp';
+import wood_w3 from '../assets/p-wood-w3.webp';
+import wood_w4 from '../assets/p-wood-w4.webp';
+import wood_w5 from '../assets/p-wood-w5.webp';
+import wood_w6 from '../assets/p-wood-w6.webp';
+import wood_b1 from '../assets/p-wood-b1.webp';
+import wood_b2 from '../assets/p-wood-b2.webp';
+import wood_b3 from '../assets/p-wood-b3.webp';
+import wood_b4 from '../assets/p-wood-b4.webp';
+import wood_b5 from '../assets/p-wood-b5.webp';
+import wood_b6 from '../assets/p-wood-b6.webp';
+import wood_land from '../assets/land-wood.webp';
+import wood_board from '../assets/board-wood.webp';
+import wood_table from '../assets/table-wood.webp';
+import wood_rose from '../assets/rose-wood.webp';
 import dawn_w1 from '../assets/p-dawn-w1.webp';
 import dawn_w2 from '../assets/p-dawn-w2.webp';
 import dawn_w3 from '../assets/p-dawn-w3.webp';
@@ -48,9 +64,13 @@ import garden_board from '../assets/board-garden.webp';
 import garden_table from '../assets/table-garden.webp';
 import garden_rose from '../assets/rose-garden.webp';
 import metal from '../assets/metal.webp';
+import metalWood from '../assets/metal-wood.webp';
+import look3d from '../assets/look-3d.webp';
+import look2d from '../assets/look-2d.webp';
 export const ART = {
+  wood: { land: wood_land, board: wood_board, table: wood_table, rose: wood_rose, w1: wood_w1, w2: wood_w2, w3: wood_w3, w4: wood_w4, w5: wood_w5, w6: wood_w6, b1: wood_b1, b2: wood_b2, b3: wood_b3, b4: wood_b4, b5: wood_b5, b6: wood_b6 },
   dawn: { land: dawn_land, board: dawn_board, table: dawn_table, rose: dawn_rose, w1: dawn_w1, w2: dawn_w2, w3: dawn_w3, w4: dawn_w4, w5: dawn_w5, w6: dawn_w6, b1: dawn_b1, b2: dawn_b2, b3: dawn_b3, b4: dawn_b4, b5: dawn_b5, b6: dawn_b6 },
   night: { land: night_land, board: night_board, table: night_table, rose: night_rose, w1: night_w1, w2: night_w2, w3: night_w3, w4: night_w4, w5: night_w5, w6: night_w6, b1: night_b1, b2: night_b2, b3: night_b3, b4: night_b4, b5: night_b5, b6: night_b6 },
   garden: { land: garden_land, board: garden_board, table: garden_table, rose: garden_rose, w1: garden_w1, w2: garden_w2, w3: garden_w3, w4: garden_w4, w5: garden_w5, w6: garden_w6, b1: garden_b1, b2: garden_b2, b3: garden_b3, b4: garden_b4, b5: garden_b5, b6: garden_b6 },
-  metal,
+  metal, metalWood, look3d, look2d,
 };

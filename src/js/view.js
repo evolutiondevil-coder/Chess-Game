@@ -50,7 +50,7 @@ export const V = {
       if (d.mode === 'pan') me.nudge(me.zoom.k, d.lx, d.ly, x, y); else if (d.mode === 'orbit') me.s3.orbitBy(x - d.lx, y - d.ly); d.lx = x; d.ly = y;
     });
     const up = e => {
-      if (!d || e.pointerId !== d.id) return; const q = d, I = me.input; if (q.mode === 'pan') me.settle(); if (e.type !== 'pointerup' || !I || me.gesture) return drop();
+      if (!d || e.pointerId !== d.id) return; const q = d, I = me.input; if (q.mode === 'pan') me.settle(); if (q.mode === 'orbit' && e.pointerType !== 'mouse') me.s3.resetOrbit(); if (e.type !== 'pointerup' || !I || me.gesture) return drop();
       if (q.mode === 'tap') { drop(); if (q.s >= 0) I.tap(q.s); return; }
       if ((q.mode === 'aim' || q.mode === 'drag') && q.t >= 0) { const f = q.mode === 'drag' ? q.s : sel; d = null; hint(-1); sel = -1; tg = []; I.move(f, q.t, q.mode === 'drag'); return; }
       drop(); if (q.mode === 'piece' && q.was || q.mode === 'bg' && !q.moved && sel >= 0) select(-1);

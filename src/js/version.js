@@ -1,2 +1,2 @@
-export const VERSION = '1.1.1';
-export const CODE = 3;
+export const VERSION = '1.2.0';
+export const CODE = 4;

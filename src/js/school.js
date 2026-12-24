@@ -2,7 +2,7 @@
 import { Position, uci, mFrom, mTo, mPromo, sq, nm, MATE } from './core.js';
 import { CHAPTERS, LESSONS } from './lessons.js'; import PZ from '../data/puzzles.json';
 import { ask, abort } from './brain.js'; import { V } from './view.js'; import { S, save, points, stage, STAGE } from './store.js'; import { sfx, buzz } from './audio.js';
-import { $, $$, app, acts, screen, rectOf, modal, toast, say, mood, fly, land, wait, setBack, coachBox, btn, vbtn, ibtn, abtn, head, dock, zbtn, zoomTip } from './ui.js';
+import { $, $$, app, acts, screen, rectOf, modal, toast, say, mood, fly, land, wait, setBack, coachBox, btn, vbtn, abtn, head, dock, zbtn, vsw, zoomTip } from './ui.js';
 import { visual, askPromo, piece } from './game.js'; import * as C from './coach.js'; import { ic, star, plant } from './draw.js';
 
 const code = i => (i[0] === 'b' ? 8 : 0) | +i[1];
@@ -15,7 +15,7 @@ export function school(exit) {
 
 // ---------- Урок ----------
 let L = null;
-const playable = (title, sub, acts_) => { const st = screen('play lesson', `${head(title, sub, ibtn('view', V.two ? 'cube' : 'grid', 'Смени 2D или 3D изглед'))}<div class="dots"></div><div class="stage"></div>${coachBox}<nav class="acts">${acts_}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); }; return st; };
+const playable = (title, sub, acts_) => { const st = screen('play lesson', `${head(title, sub, vsw())}<div class="dots"></div><div class="stage"></div>${coachBox}<nav class="acts">${acts_}</nav>`); V.bind(st); V.input = null; V.onresize = () => { V.layout(rectOf($('.stage', app), 4)); dock(); }; return st; };
 export function lesson(id, exit) {
   const l = LESSONS.find(x => x.id === id); abort(); L = { l, i: 0, miss: 0, exit, tok: 0 }; const st = playable(l.title, CHAPTERS[l.chapter].title, ''); V.flip = false; V.pieces = Int8Array.from(new Position(l.steps[0].fen).b); V.marks = {}; V.enter(rectOf(st, 4)); setBack(() => { L.tok++; L = null; land(); abort(); exit(); }); step(); zoomTip();
 }

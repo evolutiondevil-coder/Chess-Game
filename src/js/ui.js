@@ -33,6 +33,9 @@ export const ibtn = (act, icon, label, cls = '') => `<button class="ib ${cls}" d
 export const abtn = (act, icon, label, cls = '') => `<button class="ab ${cls}" data-act="${act}">${ic[icon]}<span>${label}</span></button>`;
 export const head = (title, sub = '', right = '') => `<header class="hd">${ibtn('back', 'back', 'Назад')}<div class="ht"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="hr">${right}</div></header>`;
 acts.back = () => goBack();
+// Превключвател 3D | 2D: вижда се кое е включено
+export const vsw = () => `<button class="vs" data-act="view" aria-label="${V.two ? 'Дъската е в 2D. Смени на 3D' : 'Дъската е в 3D. Смени на 2D'}">${V.s3 ? `<span class="${V.two ? '' : 'on'}">3D</span>` : ''}<span class="${V.two ? 'on' : ''}">2D</span></button>`;
+acts.view = () => { if (!V.s3) return toast('Този уред показва само 2D'); V.toggle(); const b = $('.vs', app); if (b) b.outerHTML = vsw(); save(); };
 // Бутонът „Доближи“ / „Цялата“
 export const zbtn = () => { const z = V.isNear; return abtn('zoom', z ? 'far' : 'near', z ? 'Цялата' : 'Доближи', z ? 'on' : ''); };
 acts.zoom = () => V.zoomToggle(); V.onzoom = () => { const b = $('[data-act=zoom]', app); if (b) b.outerHTML = zbtn(); };

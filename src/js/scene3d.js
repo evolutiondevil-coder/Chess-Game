@@ -35,7 +35,7 @@ export class Scene3D {
     r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.maxPR = Math.min(window.devicePixelRatio || 1, 2); this.pr = this.maxPR;
     this.s = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, .1, 200);
-    this.geo = buildPieces(); this.loader = new THREE.TextureLoader();
+    this.loader = new THREE.TextureLoader();
     this.board = new THREE.Group(); this.s.add(this.board); this.pg = new THREE.Group(); this.board.add(this.pg);
     this.mir = new THREE.Group(); this.mir.scale.y = -1; this.board.add(this.mir);
     this.mg = new THREE.Group(); this.board.add(this.mg); this.dg = new THREE.Group(); this.s.add(this.dg);
@@ -53,6 +53,8 @@ export class Scene3D {
 
   build() {
     const T = this.T, s = this.s, A = ART[this.themeName]; this.r.toneMappingExposure = T.exposure;
+    // Основата на царя заема около 3/4 от полето, както е по правилата на турнирите
+    if (this.set !== (T.set || 'rose')) { this.set = T.set || 'rose'; (this.geo || []).forEach(g => g?.dispose()); this.geo = buildPieces(this.set).map(g => g && g.scale(1.1, 1.03, 1.1)); for (const p of this.pieces.values()) p.mesh.geometry = p.mir.geometry = this.geo[p.t]; }
     s.environment?.dispose?.(); s.environment = buildEnv(this.r, T); s.environmentIntensity = T.envK;
     if (!this.sun) {
       const L = this.sun = new THREE.DirectionalLight('#fff', 1); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -8.2, right: 8.2, top: 8, bottom: -8, near: 1, far: 26 }); L.shadow.normalBias = .025; L.shadow.bias = -.0004; L.shadow.radius = 3.2; s.add(L, L.target);
@@ -73,27 +75,27 @@ export class Scene3D {
       this.topM.onBeforeCompile = q => {
         q.uniforms.tRefl = this.uRefl; q.uniforms.uRes = this.uRes; q.uniforms.uK = this.uK;
         q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRefl; uniform vec2 uRes; uniform float uK;')
-          .replace('#include <roughnessmap_fragment>', 'float gm = texture2D(metalnessMap, vMetalnessMapUv).r; float roughnessFactor = mix(.30, .24, gm);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gm;')
+          .replace('#include <roughnessmap_fragment>', 'float gm = texture2D(metalnessMap, vMetalnessMapUv).r; float roughnessFactor = mix(roughness, .24, gm);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gm * metalness;')
           .replace('#include <opaque_fragment>', 'if (uK > 0.) { vec4 rf = texture2D(tRefl, gl_FragCoord.xy / uRes, 1.6); float fr = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.6); outgoingLight = mix(outgoingLight, rf.rgb / max(rf.a, .001), rf.a * (.13 + .50 * fr) * uK); }\n#include <opaque_fragment>');
       };
-      this.topM.metalnessMap = this.img(ART.metal, false); this.top = new THREE.Mesh(new THREE.PlaneGeometry(BW - .1, BW - .1).rotateX(-Math.PI / 2), this.topM); this.top.position.y = 0; this.top.receiveShadow = true; this.board.add(this.top);
+      this.top = new THREE.Mesh(new THREE.PlaneGeometry(BW - .1, BW - .1).rotateX(-Math.PI / 2), this.topM); this.top.position.y = 0; this.top.receiveShadow = true; this.board.add(this.top);
       const f = .05 / BW, u2 = this.top.geometry.attributes.uv; for (let i = 0; i < 4; i++) u2.setXY(i, lerp(f, 1 - f, u2.getX(i)), lerp(f, 1 - f, u2.getY(i)));
       this.mW = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, g: { value: new THREE.Color() } }, vertexShader: 'attribute vec2 aux; varying vec3 vN; varying vec2 vA; void main(){ vN = normal; vA = aux; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c, g; varying vec3 vN; varying vec2 vA; void main(){ vec3 n = normalize(vN); float l = .42 + .30 * n.y + .22 * max(0., n.x * -.5 + n.z * .5); gl_FragColor = vec4(mix(c, g, step(.5, vA.x)) * l * vA.y * 1.25, 1.); }' }); this.mB = this.mW.clone();
       this.blobM = new THREE.MeshBasicMaterial({ map: this.tex.shadow, transparent: true, depthWrite: false, toneMapped: false, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.blobG = new THREE.PlaneGeometry(1.06, 1.06).rotateX(-Math.PI / 2);
     }
     this.sun.color.set(T.sun.color); this.sun.intensity = T.sun.k; this.sun.position.set(...T.sun.pos);
     const sw = (m, k, url) => { m[k]?.dispose(); m[k] = this.img(url); m.needsUpdate = true; };
-    sw(this.back.material, 'map', A.land); { const m = this.back.material.map; m.wrapS = THREE.MirroredRepeatWrapping; m.repeat.x = 1.7; m.offset.x = -.35; } sw(this.topM, 'map', A.board); sw(this.tableM, 'map', A.table); this.tableM.map.wrapS = this.tableM.map.wrapT = THREE.MirroredRepeatWrapping;
+    sw(this.back.material, 'map', A.land); { const m = this.back.material.map; m.wrapS = THREE.MirroredRepeatWrapping; m.repeat.x = 1.7; m.offset.x = -.35; } sw(this.topM, 'map', A.board); { const m = T.board.wood ? ART.metalWood : ART.metal; if (this.metalUrl !== m) { this.metalUrl = m; this.topM.metalnessMap?.dispose(); this.topM.metalnessMap = this.img(m, false); } } this.topM.roughness = T.rough || .30; this.topM.metalness = T.board.wood ? .2 : 1; this.topM.clearcoat = T.board.wood ? .22 : .35; this.topM.clearcoatRoughness = T.board.wood ? .28 : .1; sw(this.tableM, 'map', A.table); this.tableM.map.wrapS = this.tableM.map.wrapT = THREE.MirroredRepeatWrapping;
     this.boxM.color.set(T.side); this.lineM.color.set(T.board.gold);
-    const lite = this.quality === 'lite'; this.matW?.dispose(); this.matB?.dispose(); this.matW = pieceMaterial({ ...T.white, coat: lite ? 0 : .6 }); this.matB = pieceMaterial({ ...T.black, coat: lite ? 0 : T.black.coat });
+    const lite = this.quality === 'lite'; this.matW?.dispose(); this.matB?.dispose(); this.matW = pieceMaterial({ edge: .36, ...T.white, coat: lite ? 0 : .6 }); this.matB = pieceMaterial({ edge: -.16, ...T.black, coat: lite ? 0 : T.black.coat });
     for (const [m, q] of [[this.mW, T.white], [this.mB, T.black]]) { m.uniforms.c.value.set(q.color); m.uniforms.g.value.set(q.metal); }
     for (const p of this.pieces.values()) { p.mesh.material = p.c ? this.matB : this.matW; p.mir.material = p.c ? this.mB : this.mW; }
     // Рози и паднали листенца по масата
     while (this.dg.children.length) { const o = this.dg.children.pop(); o.geometry.dispose(); o.material.dispose(); o.parent = null; }
-    const base = buildRose(T, { leaves: true }); [[-6.3, -4.3, 1.9, .3], [-5.0, -6.4, 1.45, 2.1], [6.5, -5.2, 2.0, 1.2], [5.3, -6.9, 1.3, 4], [2.2, -7.3, 1.25, 5], [-1.8, -8.2, 1.4, .8], [6.4, 4.7, 1.7, 3.3], [-6.6, 5.0, 1.5, 5.1], [-2.7, 6.7, 1.3, 1.9], [3.3, 7.2, 1.5, .2], [7.6, -1.2, 1.3, 2.4], [-7.9, .6, 1.4, 4.4]].forEach(([x, z, k, a]) => { const m = new THREE.Mesh(base.geometry, base.material); m.position.set(x, TABLE_Y + .02, z); m.scale.setScalar(k); m.rotation.set(Math.sin(a * 3) * .16, a, Math.cos(a * 5) * .16); m.castShadow = m.receiveShadow = true; this.dg.add(m); });
+    const base = buildRose(T, { leaves: true }); if (T.decor !== false) [[-6.3, -4.3, 1.9, .3], [-5.0, -6.4, 1.45, 2.1], [6.5, -5.2, 2.0, 1.2], [5.3, -6.9, 1.3, 4], [2.2, -7.3, 1.25, 5], [-1.8, -8.2, 1.4, .8], [6.4, 4.7, 1.7, 3.3], [-6.6, 5.0, 1.5, 5.1], [-2.7, 6.7, 1.3, 1.9], [3.3, 7.2, 1.5, .2], [7.6, -1.2, 1.3, 2.4], [-7.9, .6, 1.4, 4.4]].forEach(([x, z, k, a]) => { const m = new THREE.Mesh(base.geometry, base.material); m.position.set(x, TABLE_Y + .02, z); m.scale.setScalar(k); m.rotation.set(Math.sin(a * 3) * .16, a, Math.cos(a * 5) * .16); m.castShadow = m.receiveShadow = true; this.dg.add(m); });
     this.petG ||= singlePetal(); const pm = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .6 });
     const st = new THREE.InstancedMesh(this.petG, pm, 70), o = new THREE.Object3D(), c = new THREE.Color(), c1 = new THREE.Color(T.petal), c2 = new THREE.Color(T.rose); let q = 7; const rn = () => { q = q * 16807 % 2147483647; return q / 2147483647; };
-    for (let i = 0; i < 70; i++) { let x, z; do { x = (rn() - .5) * 19; z = (rn() - .5) * 19; } while (Math.max(Math.abs(x), Math.abs(z)) < 4.95); o.position.set(x, TABLE_Y + .03, z); o.rotation.set(-Math.PI / 2 + (rn() - .5) * .5, (rn() - .5) * .5, rn() * TAU, 'YXZ'); o.rotation.y = rn() * TAU; o.scale.setScalar(1 + rn() * .9); o.updateMatrix(); st.setMatrixAt(i, o.matrix); st.setColorAt(i, c.copy(c1).lerp(c2, rn())); } st.castShadow = st.receiveShadow = true; st.frustumCulled = false; this.dg.add(st);
+    for (let i = 0; i < 70; i++) { let x, z; do { x = (rn() - .5) * 19; z = (rn() - .5) * 19; } while (Math.max(Math.abs(x), Math.abs(z)) < 4.95); o.position.set(x, TABLE_Y + .03, z); o.rotation.set(-Math.PI / 2 + (rn() - .5) * .5, (rn() - .5) * .5, rn() * TAU, 'YXZ'); o.rotation.y = rn() * TAU; o.scale.setScalar(1 + rn() * .9); o.updateMatrix(); st.setMatrixAt(i, o.matrix); st.setColorAt(i, c.copy(c1).lerp(c2, rn())); } st.castShadow = st.receiveShadow = true; st.frustumCulled = false; if (T.decor !== false) this.dg.add(st); else st.dispose();
     // Летящи листенца: 0..AMB са постоянни, останалите са за празненства
     const N = this.N = 150; this.AMB = 22; const fl = this.fly = new THREE.InstancedMesh(this.petG, pm.clone(), N); fl.frustumCulled = false; fl.material.emissive = new THREE.Color(T.petal); fl.material.emissiveIntensity = .12; this.dg.add(fl);
     const old = this.P; this.P = Array.from({ length: N }, (_, i) => old?.[i] || { life: i < this.AMB ? 1 : 0, p: new THREE.Vector3((Math.random() - .5) * 15, Math.random() * 7, (Math.random() - .5) * 14), v: new THREE.Vector3(), r: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), w: Math.random() * 6, s: .8 + Math.random() * .8 }); this.P.forEach((p, i) => fl.setColorAt(i, c.copy(c1).lerp(c2, Math.random() * .7)));
@@ -190,7 +192,7 @@ export class Scene3D {
   mark(tex, sq, color, op, { y = .006, k = 1, order = 1 } = {}) { const m = new THREE.Mesh(this.plane, new THREE.MeshBasicMaterial({ map: this.tex[tex], color, transparent: true, opacity: op, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.position.set(X(sq), y, Z(sq)); m.scale.setScalar(k); m.renderOrder = order; this.mg.add(m); this.marks.push(m); return m; }
   setMarks(M) {
     for (const m of this.marks) { this.mg.remove(m); m.material.dispose(); } this.marks = []; const n = this.themeName === 'night';
-    for (const s of M.last || []) this.mark('fill', s, n ? '#ffe9a8' : '#ffd45e', n ? .30 : .42);
+    for (const s of M.last || []) this.mark('fill', s, n ? '#ffe9a8' : '#ffd23f', n ? .34 : .52);
     for (const s of M.good || []) this.mark('fill', s, '#23c47c', .55); for (const s of M.danger || []) this.mark('glow', s, '#ff3448', .62); for (const s of M.focus || []) { this.mark('fill', s, '#ffe27a', .42); this.mark('frame', s, '#fffbe8', 1, { y: .012 }); }
     if (M.check >= 0) this.mark('glow', M.check, '#ff1f3d', .85).userData.pulse = 1; if (M.sel >= 0) { this.mark('fill', M.sel, '#ffe27a', .55); this.mark('frame', M.sel, '#fffdf0', 1, { y: .012 }); }
     for (const t of M.targets || []) this.mark('t' + (t.cap ? 'cap' + (t.grade || '') : t.grade || 'move'), t.sq, '#ffffff', 1, { y: .02, k: t.cap ? 1.04 : 1.12, order: 4 }).material.depthTest = !(HEIGHT[this.pieces.get(t.sq + (this.flip ? 16 : -16))?.t] > 1);
@@ -225,11 +227,11 @@ export class Scene3D {
   tween(ms, fn, done) { const o = { t0: 0, ms, fn, done, stop: () => this.tweens.delete(o) }; this.tweens.add(o); this.dirty = true; if (document.hidden) { this.tweens.delete(o); fn(1); done?.(); } return o; }
   tick(t) {
     if (document.hidden || !this.W || this.paused) return; const busy = this.tweens.size > 0; let burst = false; for (let i = this.AMB; i < this.N; i++) if (this.P[i].life > 0) { burst = true; break; }
-    const amb = this.ambient || this.mode === 'home'; if (!busy && !this.dirty && !burst && !amb) return; if (!busy && !this.dirty && !burst && t - this.last < 31) return;
+    const amb = this.mode === 'home' || this.ambient && this.T.decor !== false; if (!busy && !this.dirty && !burst && !amb) return; if (!busy && !this.dirty && !burst && t - this.last < 31) return;
     const dt = Math.min(.05, (t - (this.last || t)) / 1000); const raw = t - this.last; this.last = t; this.dirty = false;
     for (const o of [...this.tweens]) { if (!o.t0) o.t0 = t; const k = Math.min(1, (t - o.t0) / o.ms); o.fn(k); if (k >= 1) { this.tweens.delete(o); o.done?.(); } }
     if (busy) this.shadowDirty = true;
-    this.petals(dt, t, amb); for (const x of this.roses) { x.m.rotation.y = t * .0009 + x.sq; x.m.position.y = .15 + Math.sin(t * .002 + x.sq) * .04; } for (const m of this.marks) if (m.userData.pulse) m.material.opacity = .62 + .28 * Math.sin(t * .006);
+    this.petals(dt, t, amb && this.T.decor !== false); for (const x of this.roses) { x.m.rotation.y = t * .0009 + x.sq; x.m.position.y = .15 + Math.sin(t * .002 + x.sq) * .04; } for (const m of this.marks) if (m.userData.pulse) m.material.opacity = .62 + .28 * Math.sin(t * .006);
     for (const p of this.pieces.values()) this.sync(p);
     if (this.mode === 'home' && this.view && !this.viewTween_busy()) { const v = { ...this.view }; v.az += Math.sin(t * .00016) * .10; v.pitch += Math.sin(t * .00011 + 1) * .02; this.setCam(v); } else if (this.view) this.setCam(this.view);
     this.draw(); if (busy || burst) this.meter(raw);
@@ -245,7 +247,7 @@ export class Scene3D {
     f.instanceMatrix.needsUpdate = true;
   }
   draw() {
-    const r = this.r, refl = this.show && this.quality === 'high'; this.uK.value = refl ? 1 : 0; if (this.shadowDirty) { r.shadowMap.needsUpdate = true; this.shadowDirty = false; }
+    const r = this.r, refl = this.show && this.quality === 'high'; this.uK.value = refl ? this.T.refl || 1 : 0; if (this.shadowDirty) { r.shadowMap.needsUpdate = true; this.shadowDirty = false; }
     if (refl) { this.cam.layers.set(1); const sh = r.shadowMap.needsUpdate, env = this.s.environment; r.shadowMap.needsUpdate = false; r.setRenderTarget(this.rt); r.setClearColor(0, 0); r.clear(); r.render(this.s, this.cam); r.setRenderTarget(null); this.cam.layers.set(0); r.shadowMap.needsUpdate = sh; }
     r.render(this.s, this.cam);
   }
