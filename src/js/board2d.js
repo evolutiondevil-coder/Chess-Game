@@ -9,7 +9,11 @@ export class Board2D {
   src(c) { return ART[this.theme][(c >> 3 ? 'b' : 'w') + (c & 7)]; }
   // Когато полетата биха станали под 52 px, рамката излиза извън мястото, а буквите и числата влизат в полетата
   setRect(r) { const m = Math.min(r.w, r.h), crop = m / BW < 52, n = Math.floor(crop ? m / 8.08 * BW : m); this.box0 = { x: r.x + (r.w - n) / 2, y: r.y + (r.h - n) / 2, n }; const files = crop && r.h < n; if (crop !== this.crop || files !== this.files) { this.crop = crop; this.files = files; this.label(); } this.setZoom(this.zoom); }
-  setZoom(z) { this.zoom = z; const b = this.box0; if (!b) return; this.box = { x: z.k * b.x + z.x, y: z.k * b.y + z.y, n: z.k * b.n }; Object.assign(this.el.style, { width: this.box.n + 'px', height: this.box.n + 'px', left: this.box.x + 'px', top: this.box.y + 'px' }); }
+  setZoom(z, live) {
+    this.zoom = z; const b = this.box0; if (!b) return; const q = this.box = { x: z.k * b.x + z.x, y: z.k * b.y + z.y, n: z.k * b.n }, st = this.el.style;
+    if (live && this.laid) { st.willChange = 'transform'; st.transform = `translate(${q.x - this.laid.x}px,${q.y - this.laid.y}px) scale(${q.n / this.laid.n})`; return; }
+    this.laid = q; st.willChange = st.transform = ''; Object.assign(st, { width: q.n + 'px', height: q.n + 'px', left: q.x + 'px', top: q.y + 'px' });
+  }
   label() { let h = ''; if (this.crop) for (let i = 0; i < 8; i++) { const [, y] = C(0, i), [x] = C(i, 0); h += `<b style="left:${C(0, 0)[0]}%;top:${y}%">${this.flip ? 8 - i : i + 1}</b>${this.files ? `<b class="f" style="left:${x}%;top:${C(0, 0)[1]}%">${'abcdefgh'[this.flip ? 7 - i : i]}</b>` : ''}`; } this.c.innerHTML = h; this.c.style.setProperty('--u', U + '%'); }
   hover(sq, touch) { if (sq === this.hovSq) return; this.hovSq = sq; if (!this.h) { this.h = document.createElement('div'); this.h.className = 'hov'; this.el.insertBefore(this.h, this.p); } this.h.hidden = sq < 0; if (sq >= 0) { this.h.classList.toggle('big', !!touch); this.put(this.h, sq); } }
   make(code, s) { const e = new Image(); e.draggable = false; e.src = this.src(code); e.className = 'pc'; const p = { code, el: e, sq: s }; this.put(e, s, 1.12); this.p.append(e); this.z(p); return p; }

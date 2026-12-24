@@ -34,7 +34,7 @@ export const abtn = (act, icon, label, cls = '') => `<button class="ab ${cls}" d
 export const head = (title, sub = '', right = '') => `<header class="hd">${ibtn('back', 'back', 'Назад')}<div class="ht"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><div class="hr">${right}</div></header>`;
 acts.back = () => goBack();
 // Бутонът „Доближи“ / „Цялата“
-export const zbtn = () => { const z = V.zoom.k > 1; return abtn('zoom', z ? 'far' : 'near', z ? 'Цялата' : 'Доближи', z ? 'on' : ''); };
+export const zbtn = () => { const z = V.isNear; return abtn('zoom', z ? 'far' : 'near', z ? 'Цялата' : 'Доближи', z ? 'on' : ''); };
 acts.zoom = () => V.zoomToggle(); V.onzoom = () => { const b = $('[data-act=zoom]', app); if (b) b.outerHTML = zbtn(); };
 // Веднъж: как се доближава дъската
 export const zoomTip = () => { if (S.tipZoom || !matchMedia('(pointer:coarse)').matches) return; S.tipZoom = true; save(); setTimeout(() => toast('Можеш да доближиш дъската с два пръста', 5200), 2200); };
