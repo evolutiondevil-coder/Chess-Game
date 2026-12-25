@@ -1,7 +1,7 @@
 // Царица: шах, който учи. Начален екран, настройки, подарък и обновяване.
 import { Position } from './core.js'; import { V } from './view.js'; import { S, save, reset, points, stage, STAGE } from './store.js'; import { sfx, music, wake } from './audio.js'; import { THEMES } from './themes.js'; import { ART } from './art.js';
 import { $, $$, app, acts, screen, rectOf, modal, toast, wait, setBack, esc, btn, vbtn, ibtn, head, over, closeAll } from './ui.js';
-import { startGame, LV, piece, over1 } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import { collect, due } from './miss.js'; import { ask } from './brain.js'; import * as U from './update.js';
+import { startGame, LV, piece, over1 } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import { collect, due } from './miss.js'; import { progress } from './progress.js'; import { ask } from './brain.js'; import * as U from './update.js';
 import EMBED from './gift.js';
 
 const root = document.documentElement; let upd = null;
@@ -20,7 +20,7 @@ function home() {
   setBack(null); V.pieces = new Position().b; V.home(rectOf(el)); V.flip = false; if (V.s3) { V.s3.setFlip(false, 0); V.s3.setPieces(V.pieces); V.s3.setMode('home', 1400); } V.onresize = () => V.layout(rectOf($('.stage', app))); collect(ask).then(n => { const e = $('#pzs'); if (n && e) e.textContent = pzNote(); });
 }
 const exit = to => { home(); if (to === 'solo') solo(); if (to === 'coach') coachSetup(); };
-acts.learn = () => { const n = nextLesson(); if (n) lesson(n.id, exit); }; acts.school = () => school(exit); acts.puz = () => puzzles(exit);
+acts.learn = () => { const n = nextLesson(); if (n) lesson(n.id, exit); }; acts.school = () => school(exit); acts.puz = () => puzzles(exit); acts.progress = () => progress(exit);
 acts.resume = () => { const g = S.game; if (g) startGame(g, exit); }; acts.coach = () => coachSetup(); acts.solo = () => solo(); acts.duo = () => duo();
 const colors = v => `<div class="seg" role="radiogroup" aria-label="Цвят">${[['w', 'Белите', piece(6)], ['r', 'Изненада', plant(4)], ['b', 'Черните', piece(14)]].map(([k, t, i]) => `<label><input type="radio" name="col" value="${k}" ${k === v ? 'checked' : ''}><span>${i}<b>${t}</b></span></label>`).join('')}</div>`;
 const pickC = r => { const v = $('[name=col]:checked', r)?.value; return v === 'b' ? 1 : v === 'r' ? +(Math.random() < .5) : 0; };
@@ -33,7 +33,7 @@ function solo() {
   acts.sgo = async () => { const me = pickC(app), t = +$('[name=tm]:checked').value * 6e4; if (!await over1()) return; S.soloLevel = l; if (l !== S.rowLevel) { S.row = 0; S.rowLevel = l; } save(); startGame({ mode: 'solo', me, level: l, clock: t ? { 0: t, 1: t, t } : null }, exit); };
 }
 async function duo() { if (!await over1()) return; const v = await modal(`<h3>Игра за двама</h3><p>Играете един срещу друг на това устройство. Как предпочитате?</p><div class="col">${vbtn('a', 'Дъската се завърта след всеки ход', 'pri')}${vbtn('s', 'Дъската стои на място', 'sec')}</div>`, { cls: 'mid' }); if (v) startGame({ mode: 'duo', me: 0, auto: v === 'a' }, exit); }
-acts.rose = () => { const s = stage(), W = Object.values(S.levels).reduce((a, r) => a + r.w, 0); modal(`<div class="end">${plant(s.n, 'huge')}<h3>${STAGE[s.n]}</h3><p>${s.next ? `Розата расте, когато учиш и играеш. Още ${s.next} точки до „${STAGE[s.n + 1]}“.` : 'Твоята роза разцъфна напълно. Стигна до самия връх!'}</p><div class="nums"><span><b>${Object.keys(S.lessons).length}</b>урока</span><span><b>${Object.keys(S.puzzles).length}</b>задачи</span><span><b>${W}</b>победи</span><span><b>${S.best || '–'}</b>най-високо ниво</span></div><div class="growth">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<span class="${n <= s.n ? 'on' : ''}">${plant(n)}<small>${STAGE[n]}</small></span>`).join('')}</div><div class="col">${vbtn('', 'Продължавам да раста', 'pri')}</div></div>`); };
+acts.rose = () => { const s = stage(), W = Object.values(S.levels).reduce((a, r) => a + r.w, 0); modal(`<div class="end">${plant(s.n, 'huge')}<h3>${STAGE[s.n]}</h3><p>${s.next ? `Розата расте, когато учиш и играеш. Още ${s.next} точки до „${STAGE[s.n + 1]}“.` : 'Твоята роза разцъфна напълно. Стигна до самия връх!'}</p><div class="nums"><span><b>${Object.keys(S.lessons).length}</b>урока</span><span><b>${Object.keys(S.puzzles).length}</b>задачи</span><span><b>${W}</b>победи</span><span><b>${S.best || '–'}</b>най-високо ниво</span></div><div class="growth">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<span class="${n <= s.n ? 'on' : ''}">${plant(n)}<small>${STAGE[n]}</small></span>`).join('')}</div><div class="col"><div class="row">${vbtn('', 'Затвори', 'sec')}${vbtn('p', 'Твоят напредък', 'pri')}</div></div></div>`).then(v => { if (v === 'p') acts.progress(); }); };
 
 // ---------- Изглед на дъската ----------
 const LOOK = 1; // вдига се, когато има нов изглед, който си струва да се покаже веднъж

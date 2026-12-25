@@ -14,7 +14,7 @@ export function eyes(exit) {
   setBack(exit); screen('page puzzles', `${head('Остро око', 'Виждай повече от пръв поглед')}<div class="scroll"><div class="sets">${E.EYES.map(e => { const b = S.eye[e.id]?.best || 0; return `<button class="set" data-act="eye" data-id="${e.id}">${piece(code(e.icon))}<span><b>${e.title}</b><small>${e.note}</small></span><span class="stars" aria-label="${E.roses(e.id, b)} от 3 рози">${[1, 2, 3].map(k => star(E.roses(e.id, b) >= k)).join('')}</span></button>`; }).join('')}</div><p class="end-note">Повечето партии се решават от фигура, която никой не е забелязал. Няколко минути на ден стигат, за да започнеш да ги виждаш.</p></div>`);
   acts.eye = d => eye(d.id, () => eyes(exit));
 }
-function eye(id, exit) {
+export function eye(id, exit) {
   abort(); pool ||= E.makePool(Object.values(PZ).flat().map(z => z[0])); const e = E.EYES.find(x => x.id === id), t = E.task(id, pool, 0); Y = { e, exit, n: 0, miss: 0, left: 60, calm: false, run: false, seen: [], tok: 0 }; const me = Y;
   const st = playable(e.title, 'Остро око', ''); board(st, t.p); setBack(() => { stop(); land(); exit(); }); $('.dots', app).innerHTML = '<div class="tb"><i style="width:100%"></i></div>'; Y.t = t; if (t.sq >= 0) V.setBase({ focus: [t.sq] });
   say(e.how, { m: 'happy', tag: S.eye[id]?.best ? `Най-добро досега: ${S.eye[id].best}` : 'Как се играе' }); nav(btn('etime', 'За 1 минута', 'pri wide') + btn('ecalm', 'Без бързане', 'sec wide')); if (Y !== me) return;

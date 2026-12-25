@@ -14,9 +14,10 @@ export function screen(cls, html, stageSel = '.stage') { app.className = cls; ap
 export const fit = () => { const h = $('.play .ht h2, .play .hd h2', app.parentNode); if (!h) return; h.style.fontSize = ''; for (let n = parseFloat(getComputedStyle(h).fontSize); n > 13 && h.scrollWidth > h.clientWidth; n--) h.style.fontSize = n - 1 + 'px'; };
 export const rectOf = (el, pad = 0) => { const r = el.getBoundingClientRect(); return { x: r.left + pad, y: r.top + pad, w: Math.max(80, r.width - pad * 2), h: Math.max(80, r.height - pad * 2) }; };
 
-// Прозорец: връща data-v на натиснатия бутон
+// Прозорец: връща data-v на натиснатия бутон.
+// Докосването, което го е отворило, праща и „click“ върху него: брои се само натискане, започнало в самия прозорец (detail 0 е клавиатура)
 export function modal(html, { cls = '', lock = false } = {}) {
-  return new Promise(res => { const d = document.createElement('div'); d.className = 'modal ' + cls; if (lock) d.dataset.lock = 1; d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; d.close = v => { d.classList.add('out'); setTimeout(() => d.remove(), 200); res(v); }; d.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { sfx('tap'); d.close(b.dataset.v); } else if (e.target === d && !lock) d.close(null); }); over.append(d); ($('[autofocus]', d) || $('button', d))?.focus({ preventScroll: true }); });
+  return new Promise(res => { const d = document.createElement('div'); d.className = 'modal ' + cls; if (lock) d.dataset.lock = 1; d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; d.close = v => { d.classList.add('out'); setTimeout(() => d.remove(), 200); res(v); }; let own = false; d.addEventListener('pointerdown', () => { own = true; }); d.addEventListener('click', e => { if (!own && e.detail) return; const b = e.target.closest('[data-v]'); if (b) { sfx('tap'); d.close(b.dataset.v); } else if (e.target === d && !lock) d.close(null); }); over.append(d); ($('[autofocus]', d) || $('button', d))?.focus({ preventScroll: true }); });
 }
 export const closeAll = () => [...over.children].forEach(m => m.close?.(null));
 let tt; export function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), ms); }

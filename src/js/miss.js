@@ -1,5 +1,5 @@
 // „Твоите грешки“: грубите грешки от партиите се пазят и се връщат след няколко дни.
-import { Position, START, MATE, uci } from './core.js'; import { S, save } from './store.js';
+import { Position, START, MATE, uci } from './core.js'; import { S, save } from './store.js'; import * as Grow from './grow.js';
 
 const WAIT = [3, 7], MAX = 30, PER_GAME = 3; // дни до следващото връщане; след второто връщане грешката е научена
 export const day = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
@@ -31,13 +31,16 @@ export function solved(x, clean, t = day()) {
 }
 
 // Партиите без помощ се преглеждат след края, докато играта стои на началния екран
-export function later(g) { if (g.moves.length < 10) return; S.pend.push({ id: g.id, me: g.me, m: g.moves }); if (S.pend.length > 3) S.pend.shift(); save(); }
+export function later(g) { if (g.moves.length < 10) return; S.pend.push({ id: g.id, me: g.me, m: g.moves, lv: g.level, r: g.r, d: day() }); if (S.pend.length > 3) S.pend.shift(); save(); }
 export const waiting = id => S.pend.some(x => x.id === id);
-export function store(id, found) { const l = found.sort((a, b) => b.loss - a.loss).slice(0, PER_GAME); for (const x of l) add(x); S.pend = S.pend.filter(x => x.id !== id); save(); return l.length; }
+// log: записът за „Твоят напредък“ от същия анализ
+export function store(id, found, log) { const g = S.pend.find(x => x.id === id); if (g && log) Grow.add(log, { id, d: g.d ?? day(), mode: 'solo', lv: g.lv || 0, me: g.me, moves: g.m, r: g.r || '' }); const l = found.sort((a, b) => b.loss - a.loss).slice(0, PER_GAME); for (const x of l) add(x); S.pend = S.pend.filter(x => x.id !== id); save(); return l.length; }
 // ask: връзката с двигателя. Ако тя бъде прекъсната, партията остава за следващия път
-let busy = false; const soon = (ask, q) => { let t; return Promise.race([ask(q), new Promise(r => { t = setTimeout(r, 5000, null); })]).finally(() => clearTimeout(t)); };
-export async function collect(ask) {
-  if (busy || !S.pend.length) return 0; busy = true; let n = 0;
-  try { while (S.pend.length) { const g = S.pend[0], p = new Position(START), found = []; for (let i = 0; i < g.m.length; i++) { if (i % 2 === g.me) { const a = await soon(ask, { type: 'all', fen: START, moves: g.m.slice(0, i), depth: 4, time: 250 }); if (!a?.list || !waiting(g.id)) return n; const loss = fits(a.list, g.m[i]); if (loss) found.push({ fen: p.fen(), u: g.m[i], prev: g.m[i - 1], loss }); } const m = p.find(g.m[i]); if (!m) break; p.make(m); } n += store(g.id, found); } } finally { busy = false; }
+let busy = null; const soon = (ask, q) => { let t; return Promise.race([ask(q), new Promise(r => { t = setTimeout(r, 5000, null); })]).finally(() => clearTimeout(t)); };
+// Който попита, докато вече се разглежда, чака същия резултат
+export const collect = ask => busy || (S.pend.length ? busy = scan(ask).finally(() => { busy = null; }) : Promise.resolve(0));
+async function scan(ask) {
+  let n = 0;
+  while (S.pend.length) { const g = S.pend[0], p = new Position(START), found = [], log = Grow.fresh(); for (let i = 0; i < g.m.length; i++) { if (i % 2 === g.me) { const a = await soon(ask, { type: 'all', fen: START, moves: g.m.slice(0, i), depth: 4, time: 250 }); if (!a?.list || !waiting(g.id)) return n; Grow.note(log, p, p.find(g.m[i]), g.m[i], a.list); const loss = fits(a.list, g.m[i]); if (loss) found.push({ fen: p.fen(), u: g.m[i], prev: g.m[i - 1], loss }); } const m = p.find(g.m[i]); if (!m) break; p.make(m); } n += store(g.id, found, log); }
   return n;
 }
