@@ -11,6 +11,9 @@ const FIG = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
 export const figs = s => s.replace(/[KQRBN]/g, c => `<i class="fg">${FIG[c]}\uFE0E</i>`).replace('O-O-O', '0-0-0').replace('O-O', '0-0');
 export async function askPromo(c) { const v = await modal(`<h3>Пешката разцъфва!</h3><p>Избери в какво да се превърне:</p><div class="promo">${[5, 4, 3, 2].map(t => `<button data-v="${t}">${piece(t | c << 3)}<span>${C.NAME[t]}</span></button>`).join('')}</div>`, { cls: 'mid' }); return v ? +v : 0; }
 
+// Преди нова партия: пита, ако има незавършена
+export const over1 = async () => !S.game || (await modal(`<h3>Имаш незавършена партия</h3><p>Ако започнеш нова, старата ще се изтрие.</p><div class="row">${vbtn('y', 'Нова партия', 'pri')}${vbtn('', 'Назад', 'sec')}</div>`, { cls: 'mid' })) === 'y';
+
 let G = null; export const current = () => G;
 const mineTurn = () => G && !G.over && (G.mode === 'duo' || G.p.side === G.me);
 const last = () => { const u = G.moves[G.moves.length - 1]; return u ? [sqn(u), sqn(u.slice(2))] : []; }, sqn = u => u.charCodeAt(0) - 97 + (u.charCodeAt(1) - 49) * 16;

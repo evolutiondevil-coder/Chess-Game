@@ -9,7 +9,9 @@ export const setBack = f => { back = f; };
 export const goBack = () => { const m = over.lastElementChild; if (m) { if (m.dataset.lock) return true; m.close(null); return true; } if (back) { back(); return true; } return false; };
 window.onAndroidBack = () => goBack(); addEventListener('keydown', e => { if (e.key === 'Escape') goBack(); });
 
-export function screen(cls, html, stageSel = '.stage') { app.className = cls; app.innerHTML = html; app.scrollTop = 0; dock(); return $(stageSel, app); }
+export function screen(cls, html, stageSel = '.stage') { app.className = cls; app.innerHTML = html; app.scrollTop = 0; fit(); dock(); return $(stageSel, app); }
+// Дълго заглавие се смалява, вместо да се реже
+export const fit = () => { const h = $('.play .ht h2, .play .hd h2', app.parentNode); if (!h) return; h.style.fontSize = ''; for (let n = parseFloat(getComputedStyle(h).fontSize); n > 13 && h.scrollWidth > h.clientWidth; n--) h.style.fontSize = n - 1 + 'px'; };
 export const rectOf = (el, pad = 0) => { const r = el.getBoundingClientRect(); return { x: r.left + pad, y: r.top + pad, w: Math.max(80, r.width - pad * 2), h: Math.max(80, r.height - pad * 2) }; };
 
 // Прозорец: връща data-v на натиснатия бутон

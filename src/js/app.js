@@ -1,7 +1,7 @@
 // Царица: шах, който учи. Начален екран, настройки, подарък и обновяване.
 import { Position } from './core.js'; import { V } from './view.js'; import { S, save, reset, points, stage, STAGE } from './store.js'; import { sfx, music, wake } from './audio.js'; import { THEMES } from './themes.js'; import { ART } from './art.js';
 import { $, $$, app, acts, screen, rectOf, modal, toast, wait, setBack, esc, btn, vbtn, ibtn, head, over, closeAll } from './ui.js';
-import { startGame, LV, piece } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import { collect, due } from './miss.js'; import { ask } from './brain.js'; import * as U from './update.js';
+import { startGame, LV, piece, over1 } from './game.js'; import { school, lesson, puzzles, nextLesson } from './school.js'; import { LESSONS } from './lessons.js'; import { ic, plant, bee } from './draw.js'; import { collect, due } from './miss.js'; import { ask } from './brain.js'; import * as U from './update.js';
 import EMBED from './gift.js';
 
 const root = document.documentElement; let upd = null;
@@ -22,7 +22,6 @@ function home() {
 const exit = to => { home(); if (to === 'solo') solo(); if (to === 'coach') coachSetup(); };
 acts.learn = () => { const n = nextLesson(); if (n) lesson(n.id, exit); }; acts.school = () => school(exit); acts.puz = () => puzzles(exit);
 acts.resume = () => { const g = S.game; if (g) startGame(g, exit); }; acts.coach = () => coachSetup(); acts.solo = () => solo(); acts.duo = () => duo();
-const over1 = async () => !S.game || (await modal(`<h3>Имаш незавършена партия</h3><p>Ако започнеш нова, старата ще се изтрие.</p><div class="row">${vbtn('y', 'Нова партия', 'pri')}${vbtn('', 'Назад', 'sec')}</div>`, { cls: 'mid' })) === 'y';
 const colors = v => `<div class="seg" role="radiogroup" aria-label="Цвят">${[['w', 'Белите', piece(6)], ['r', 'Изненада', plant(4)], ['b', 'Черните', piece(14)]].map(([k, t, i]) => `<label><input type="radio" name="col" value="${k}" ${k === v ? 'checked' : ''}><span>${i}<b>${t}</b></span></label>`).join('')}</div>`;
 const pickC = r => { const v = $('[name=col]:checked', r)?.value; return v === 'b' ? 1 : v === 'r' ? +(Math.random() < .5) : 0; };
 async function coachSetup() {
