@@ -143,7 +143,7 @@ function rig(theme, w, h) {
 }
 const G = (set = 'rose') => ((G.c ||= {})[set] ||= buildPieces(set));
 function sprite(theme, t, col, n) {
-  const ssaa = 3, s = rig(theme, n * ssaa, n * ssaa), T = THEMES[theme], m = new THREE.Mesh(G(T.set)[t], pieceMaterial(col ? T.black : T.white)); m.castShadow = m.receiveShadow = true; m.rotation.y = t === 2 ? .25 : t === 3 ? .5 : t === 6 ? .12 : t === 4 ? .26 : 0; const sy = [0, .82, .78, .76, .86, .76, .70][t], sc = [0, 1.06, 1.12, 1.10, 1.06, 1.12, 1.06][t]; m.scale.set(sc, sc * sy, sc); s.add(m);
+  const ssaa = 3, s = rig(theme, n * ssaa, n * ssaa), T = THEMES[theme], m = new THREE.Mesh(G(T.set)[t], pieceMaterial(col ? T.black : T.white)); m.castShadow = m.receiveShadow = true; m.rotation.y = t === 2 ? Math.PI + .4 : t === 4 ? .26 : 0; const sy = [0, .82, .78, .76, .86, .76, .68][t], sc = [0, 1.06, 1.12, 1.10, 1.06, 1.12, 1.06][t]; m.scale.set(sc, sc * sy, sc); s.add(m);
   const p = 22 * Math.PI / 180, half = .66; const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 50); const cy = .50; cam.position.set(0, cy + Math.sin(p) * 10, Math.cos(p) * 10); cam.lookAt(0, cy, 0);
   R3.render(s, cam); const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
   const mid = document.createElement('canvas'); mid.width = mid.height = n * 1.5; const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(R3.domElement, 0, 0, n * 1.5, n * 1.5); g.drawImage(mid, 0, 0, n, n); return c;

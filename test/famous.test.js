@@ -1,7 +1,8 @@
 // „Познай хода“: партиите са възможни и всяко твърдение в текстовете е вярно в самата позиция
 import test from 'node:test'; import assert from 'node:assert';
 import { Position, START, uci, sq, mFrom, mTo, MATE } from '../src/js/core.js'; import { handle } from '../src/js/worker.js'; import * as F from '../src/js/famous.js'; import * as C from '../src/js/coach.js';
-const list = (g, n, time = 500) => handle({ type: 'all', fen: START, moves: g.moves.slice(0, n), depth: 6, time }).list, after = (g, n, u) => { const p = F.at(g, n); p.make(p.find(u)); return p; };
+// Смята се винаги до една и съща дълбочина, а не за определено време: иначе резултатът зависи от бързината на компютъра
+const list = (g, n, time = 60000) => handle({ type: 'all', fen: START, moves: g.moves.slice(0, n), depth: 6, time }).list, after = (g, n, u) => { const p = F.at(g, n); p.make(p.find(u)); return p; };
 const mates = (g, n) => { const p = F.at(g, n); return p.legal().filter(m => { p.make(m); const r = p.result()?.type === 'mate'; p.unmake(); return r; }).map(uci).sort(); }, replies = (g, n) => F.at(g, n).legal().map(uci).sort();
 const g = id => F.game(id), attacks = (p, from, to) => { const q = p.clone(); q.side = p.b[sq(from)] >> 3; q.ep = -1; return q.legal(sq(from)).some(m => mTo(m) === sq(to)); };
 
@@ -22,7 +23,8 @@ test('полетата в текста сочат истински фигури,
 test('показната партия: вилицата, планът и краят', () => {
   const x = g('show'), T = C.motifs(F.at(x, 18), F.at(x, 18).find('d1a4')); assert.ok(T.fork || T.check); const a = after(x, 18, 'd1a4'); assert.ok(a.inCheck() && attacks(a, 'a4', 'b4')); assert.ok(attacks(after(x, 10, 'd2d4'), 'd4', 'c5')); assert.ok(attacks(after(x, 14, 'd4d5'), 'd5', 'c6')); assert.ok(attacks(after(x, 14, 'd1a4'), 'a4', 'b4'));
   const e = after(x, 40, 'd1d8'); assert.ok(attacks(e, 'd8', 'a8') && attacks(e, 'd8', 'e8')); const d = after(x, 38, 'e6e7'); assert.ok(d.inCheck()); assert.equal(d.b[sq('c4')] & 7, 3);
-  for (const s of x.stops) if (s.ask) { const l = list(x, s.at, 250), top = l[0].score; for (const u of [x.moves[s.at], ...Object.keys(s.also || {})]) { const v = l.find(y => y.move === u).score; assert.ok(top - v < 140 || v > 400, `${s.at} ${u}: ${v} срещу ${top}`); } }
+  for (const s of x.stops) if (s.ask) { const l = list(x, s.at), top = l[0].score, at = u => l.find(y => y.move === u).score, v = at(x.moves[s.at]); assert.ok(top - v < 130 || v > 400, `${s.at} ${x.moves[s.at]}: ${v} срещу ${top}`);
+    for (const u of Object.keys(s.also || {})) assert.ok(at(u) > 400 || top - at(u) < 150 && at(u) > 100, `${s.at} ${u}: ${at(u)} срещу ${top}, а трябва да оставя ясно предимство`); }
 });
 test('Легал и Греко: капанът работи и при другите отговори', () => {
   const l = g('legal'), p = after(l, 8, 'f3e5'); p.make(p.find('d6e5')); assert.ok(p.find('d1g4'), 'ако вземат коня, взимаш офицера'); assert.deepEqual(replies(l, 11), ['e8e7']);
@@ -36,8 +38,8 @@ test('Рети, операта и Капабланка', () => {
 });
 test('ходът от партията е сред силните, а присъдата е честна', () => {
   for (const id of ['legal', 'greco', 'reti', 'opera', 'walk', 'capa']) for (const s of g(id).stops) if (s.ask && !(id === 'reti' && s.at === 14) && !(id === 'walk' && s.at === 20)) { // двете жертви личат чак при дълго смятане (проверени отделно)
-    const x = g(id), l = list(x, s.at, 220), v = l.find(y => y.move === x.moves[s.at]).score; assert.ok(l[0].score - v < 130 || v > 400, `${id} ${s.at} ${x.moves[s.at]}: ${v} срещу ${l[0].score} (${l[0].move})`); }
+    const x = g(id), l = list(x, s.at), v = l.find(y => y.move === x.moves[s.at]).score; assert.ok(l[0].score - v < 130 || v > 400, `${id} ${s.at} ${x.moves[s.at]}: ${v} срещу ${l[0].score} (${l[0].move})`); }
   const x = g('show'), s = x.stops[0], p = F.at(x, 6), l = list(x, 6); assert.deepEqual(F.judge(x, s, p, 'e1g1', null), { ok: true, same: true, text: s.ok }); const free = F.judge(x, s, p, 'b1c3', l); assert.ok(free.free && !free.ok); const bad = F.judge(x, s, p, 'c4a6', l); assert.ok(!bad.ok && !bad.free && bad.text.length < 130); assert.ok(F.judge(x, s, p, 'b1c3', null).free, 'без двигател няма наказание');
-  const w = g('walk'), e = w.stops.at(-1); assert.ok(F.judge(w, e, F.at(w, e.at), 'e1c1', null).ok, 'и рокадата е мат'); const f = w.stops.find(y => y.at === 30); assert.ok(F.judge(w, f, F.at(w, 30), 'e1g1', list(w, 30, 900)).ok || F.judge(w, f, F.at(w, 30), 'e1g1', list(w, 30, 900)).free);
+  const w = g('walk'), e = w.stops.at(-1); assert.ok(F.judge(w, e, F.at(w, e.at), 'e1c1', null).ok, 'и рокадата е мат'); const f = w.stops.find(y => y.at === 30); assert.ok(F.judge(w, f, F.at(w, 30), 'e1g1', list(w, 30)).ok || F.judge(w, f, F.at(w, 30), 'e1g1', list(w, 30)).free);
   const d = x.stops.find(y => y.at === 14); assert.equal(F.judge(x, d, F.at(x, 14), 'd1a4', null).text, d.also.d1a4); assert.deepEqual([F.roses(11, 11), F.roses(9, 11), F.roses(6, 11), F.roses(5, 11), F.roses(0, 3)], [3, 3, 2, 1, 1]); for (const y of F.GAMES) for (const t of y.stops) if (t.ask) assert.equal(uci(F.solution(y, t)), y.moves[t.at]);
 });

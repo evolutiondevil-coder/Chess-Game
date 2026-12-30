@@ -155,10 +155,13 @@ export class Scene3D {
   // ---------- Фигури ----------
   makePiece(code, sq) {
     const t = code & 7, c = code >> 3, g = new THREE.Group(), mesh = new THREE.Mesh(this.geo[t], c ? this.matB : this.matW), mir = new THREE.Mesh(this.geo[t], c ? this.mB : this.mW); mesh.castShadow = mesh.receiveShadow = true; mir.layers.set(1);
-    mesh.rotation.y = mir.rotation.y = (t === 2 ? (c ? Math.PI + .62 : .62) : t === 3 ? (c ? Math.PI + .5 : .5) : t === 4 ? .26 : t === 6 ? .0 : 0) ;
+    mesh.rotation.y = mir.rotation.y = this.turn(t);
     const blob = new THREE.Mesh(this.blobG, this.blobM); blob.position.y = .008; blob.renderOrder = 3; blob.scale.setScalar(t === 1 ? .82 : t > 4 ? 1.02 : .93); g.add(mesh, blob); g.position.set(X(sq), 0, Z(sq)); this.pg.add(g); this.mir.add(mir);
     return { code, t, c, g, mesh, mir, blob, sq, lift: 0 };
   }
+  // Лицето на фигурата е винаги към играча, и когато дъската е обърната: конят гледа наляво и към него, прорезът на офицера също
+  turn(t) { return (t === 2 ? Math.PI + .5 : t === 4 ? .26 : 0) - this.board.rotation.y; }
+  faceAll() { for (const p of this.pieces.values()) p.mesh.rotation.y = p.mir.rotation.y = this.turn(p.t); }
   dropPiece(p) { this.pg.remove(p.g); this.mir.remove(p.mir); if (this.pieces.get(p.sq) === p) this.pieces.delete(p.sq); this.dirty = this.shadowDirty = true; }
   setPieces(b, animate = false) {
     const keep = new Map(this.pieces), want = []; for (let s = 0; s < 120; s++) if (!(s & 0x88) && b[s]) { const p = keep.get(s); if (p && p.code === b[s]) { keep.delete(s); this.place(p, s); } else want.push(s); }
@@ -176,7 +179,7 @@ export class Scene3D {
     const jobs = [this.slide(p, m.to, ms, fast ? .05 : p.t === 2 ? .95 : q ? .55 : .2)];
     if (m.rook) { const r = this.pieces.get(m.rook[0]); if (r) { this.pieces.delete(m.rook[0]); r.sq = m.rook[1]; this.pieces.set(m.rook[1], r); jobs.push(this.slide(r, m.rook[1], ms + 120, .9)); } }
     await Promise.all(jobs);
-    if (m.promo) { this.dropPiece(p); const n = this.makePiece(m.promo | p.c << 3, m.to); this.pieces.set(m.to, n); this.burst(m.to, this.T.rose, 40, 1.6); n.g.scale.setScalar(.2); await new Promise(r => this.tween(620, t => { const k = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; n.g.scale.setScalar(Math.max(.2, k)); n.mesh.rotation.y = (1 - out3(t)) * 5; }, r)); }
+    if (m.promo) { this.dropPiece(p); const n = this.makePiece(m.promo | p.c << 3, m.to); this.pieces.set(m.to, n); this.burst(m.to, this.T.rose, 40, 1.6); n.g.scale.setScalar(.2); await new Promise(r => this.tween(620, t => { const k = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; n.g.scale.setScalar(Math.max(.2, k)); n.mesh.rotation.y = this.turn(n.t) + (1 - out3(t)) * 5; }, r)); }
   }
   lift(sq) { if (this.up === sq) return; const o = this.pieces.get(this.up); this.up = sq; if (o && !o.drag) { const y = o.g.position.y; this.tween(140, t => { if (this.up !== o.sq && !o.drag) o.g.position.y = y * (1 - t); }); } const p = this.pieces.get(sq); if (p) { const y = p.g.position.y; this.tween(170, t => { if (this.up === p.sq && !p.drag) p.g.position.y = lerp(y, .24, out3(t)); }); } }
   drag(sq, cx, cy, touch) { const p = this.pieces.get(sq); if (!p) return; const w = this.ray(cx, cy - (touch ? 30 : 0), touch ? .6 : .35); if (!w) return; p.drag = true; p.g.position.set(w.x, touch ? .75 : .5, w.z); this.dirty = this.shadowDirty = true; }
@@ -213,7 +216,7 @@ export class Scene3D {
   }
   shower() { for (let i = this.AMB; i < this.N; i++) { const p = this.P[i]; p.life = 1; p.p.set((Math.random() - .5) * 11, 3.5 + Math.random() * 6, (Math.random() - .5) * 10); p.v.set((Math.random() - .5) * .8, -.6 - Math.random(), (Math.random() - .5) * .8); p.s = .9 + Math.random() * .9; } }
 
-  setFlip(f, ms = 900) { if (f === this.flip) return; this.flip = f; if (this.nums) this.label(); const a = this.board.rotation.y, b = f ? Math.PI : 0; if (!ms) { this.board.rotation.y = b; this.dirty = this.shadowDirty = true; return; } this.tween(ms, t => { this.board.rotation.y = lerp(a, b, ease(t)); }); }
+  setFlip(f, ms = 900) { if (f === this.flip) return; this.flip = f; if (this.nums) this.label(); const a = this.board.rotation.y, b = f ? Math.PI : 0; if (!ms) { this.board.rotation.y = b; this.faceAll(); this.dirty = this.shadowDirty = true; return; } this.tween(ms, t => { this.board.rotation.y = lerp(a, b, ease(t)); this.faceAll(); }); }
   setVisible(v) { this.show = v; this.board.visible = v; this.dirty = this.shadowDirty = true; }
 
   // ---------- Посочване ----------

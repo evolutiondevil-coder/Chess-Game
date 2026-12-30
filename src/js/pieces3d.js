@@ -93,24 +93,32 @@ class Builder {
 
 // Халките: метални при фигурите рози, от същото дърво при „Стаунтън“
 let TRIM = 1;
-// Обща основа: широка стъпка, златен кант, „възглавничка“, извита талия
+// Едно тяло е един непрекъснат профил, без вложени пръстени: застъпени тънки повърхности се виждат като точици по ръба.
+// Долната страна на всеки ръб започва с остър ъгъл и е почти водоравна, за да не се показва отгоре
 function foot(b, R, h) {
-  const ao = (u, v, p) => .55 + .45 * ss(0, .09, p[1]);
-  b.lathe([[0, 0], [R - .012, 0], [R, .012]], { raw: true, ao });
-  b.lathe([[R, .012], [R + .004, .035], [R - .004, .062]], { ao });
-  b.ring(R - .010, .072, .0165, { gold: TRIM });
-  b.lathe([[R - .016, .082], [R - .022, .105], [R - .055, .138], [R - .1, .158]], { ao: () => .95 });
-  b.lathe([[R - .1, .158], [R - .115, .164], [R - .122, .175 + h]], { ao: () => .8 });
+  b.lathe([[0, 0], [R - .01, 0], [R, .01]], { raw: true, ao: () => .6 });
+  b.lathe([[R, .01], [R + .003, .032], [R + .002, .05]], { ao: (u, v) => .62 + .3 * v });
+  b.lathe([[R + .002, .05], [R + .004, .064], [R - .003, .078], [R - .016, .088]], { gold: TRIM });
+  b.lathe([[R - .016, .088], [R - .03, .112], [R - .06, .139], [R - .1, .158]], { ao: () => .96 });
+  b.lathe([[R - .1, .158], [R - .115, .164], [R - .122, .175 + h]], { ao: () => .82 });
+}
+// Яка: от стъблото (r0, y0) до ръба R и после към (r1, y1). t е дебелината ѝ, band: позлатен ли е ръбът
+function collar(b, r0, y0, R, y, t, r1, y1, band = TRIM) {
+  b.lathe([[r0, y0], [R - .006, y - .004], [R, y]], { raw: true, ao: () => .7 });
+  b.lathe([[R, y], [R + .004, y + t * .45], [R - .002, y + t * .82], [R - .016, y + t]], { gold: band });
+  b.lathe([[R - .016, y + t], [(R - .016 + r1) / 2, y + t + (y1 - y - t) * .32], [r1, y1]], { ao: (u, v) => 1 - .12 * v });
 }
 
 function pawn() {
   const b = new Builder(); foot(b, .29, 0);
   b.lathe([[.168, .175], [.148, .215], [.112, .29], [.092, .37], [.092, .43], [.108, .468]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.128, .474, .016, { gold: TRIM });
-  b.lathe([[.108, .468], [.14, .474], [.15, .487], [.13, .502], [.085, .512]], {});
-  // Розова пъпка: стегнати листенца, усукани нагоре
-  const bud = (f, y, r, v) => { const t = Math.max(0, (y - .5) / .3), w = Math.abs(Math.sin(1.5 * (f + t * 2.1))) ** .5; const k = ss(.12, .45, t) * (1 - ss(.97, 1.05, t) * .5); return [r * (1 - .085 * k * (1 - w) * 1.6 + .02 * k), y]; };
-  b.lathe([[.07, .508], [.118, .54], [.146, .59], [.146, .648], [.122, .706], [.082, .752], [.038, .785], [0, .796]], { seg: 45, mod: bud, ao: (u, v) => .72 + .28 * ss(0, .3, v) });
+  collar(b, .108, .468, .15, .474, .026, .085, .514);
+  // Розова пъпка: три листенца, усукани нагоре. Браздите са едва загатнати, за да не приличат на ивицата на офицера. Мрежата се усуква заедно с тях, за да е браздата гладка линия, а не назъбена
+  const q = smooth([[.07, .508], [.118, .54], [.146, .59], [.146, .648], [.122, .706], [.082, .752], [.038, .785], [0, .796]]), n = q.length - 1;
+  b.surf((u, v) => {
+    const x = Math.min(n - 1e-6, Math.max(0, v * n)), i = Math.floor(x), [r0, y] = [0, 1].map(k => q[i][k] + (q[i + 1][k] - q[i][k]) * (x - i)), t = Math.max(0, (y - .5) / .3), k = ss(.10, .45, t) * (1 - ss(.80, .99, t));
+    const g = Math.exp(-((Math.sin(1.5 * u * TAU) / .30) ** 2)), r = r0 * (1 - .045 * k * g + .02 * k), f = u * TAU - t * 2.1; return [Math.cos(f) * r, y, Math.sin(f) * r];
+  }, 72, n, { ao: (u, v) => (.72 + .28 * ss(0, .3, v)) * (1 - .10 * Math.exp(-((Math.sin(1.5 * u * TAU) / .22) ** 2)) * ss(.1, .4, v) * (1 - ss(.75, .97, v))) });
   return b.done();
 }
 
@@ -118,27 +126,30 @@ function pawn() {
 function pawnS() {
   const b = new Builder(); foot(b, .29, 0); const ao = (u, v) => .8 + .2 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2);
   b.lathe([[.168, .175], [.146, .215], [.108, .29], [.084, .37], [.078, .43], [.09, .478]], { ao });
-  b.lathe([[.09, .478], [.15, .486], [.166, .5], [.15, .515], [.1, .528]], { ao: () => .92 });
+  collar(b, .09, .478, .168, .484, .03, .1, .53);
   b.ball(.152, .655, { seg: 34 }); return b.done();
 }
+// Царицата се познава отгоре по широката отворена корона с венец от златни перли
+const PEARLS = 8;
+function pearls(b, R, y, r, n = PEARLS, ph = .5) { for (let k = 0; k < n; k++) { const f = (k + ph) / n * TAU; b.ball(r, y, { gold: 1, seg: 12, x: Math.cos(f) * R, z: Math.sin(f) * R }); } }
 function queenS() {
   const b = new Builder(); foot(b, .345, .005); const ao = (u, v) => .8 + .2 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2);
-  b.lathe([[.223, .18], [.196, .225], [.146, .33], [.108, .47], [.092, .62], [.096, .73], [.12, .80]], { ao });
-  b.ring(.150, .786, .018, { gold: TRIM }); b.ring(.126, .845, .014, { gold: TRIM });
-  b.lathe([[.12, .80], [.166, .79], [.18, .806], [.158, .824], [.12, .834], [.112, .85], [.118, .87]], {});
-  // Корона: разширена чаша с осем зъбеца
-  const cut = (f, y, r) => { const t = ss(1.0, 1.115, y), w = Math.abs(Math.cos(4 * f)) ** .7; return [r * (1 - .035 * t * (1 - w)), y - .062 * ss(1.06, 1.12, y) * (1 - w)]; };
-  b.lathe([[.118, .87], [.132, .93], [.166, 1.01], [.206, 1.08], [.232, 1.122], [.226, 1.134], [.204, 1.122], [.18, 1.085]], { seg: 96, mod: cut, ao: (u, v) => v > .8 ? .72 : .84 + .16 * v });
-  b.lathe([[.19, 1.075], [.165, 1.125], [.115, 1.165], [.055, 1.184], [0, 1.188]], { ao: (u, v) => .62 + .38 * v });
-  b.ball(.058, 1.222, { gold: 1 }); return b.done();
+  b.lathe([[.223, .18], [.196, .225], [.146, .33], [.108, .47], [.094, .60], [.098, .70], [.12, .77]], { ao });
+  collar(b, .12, .77, .184, .766, .032, .118, .84);
+  // Чаша, която се разтваря във върхове; между тях ръбът слиза дълбоко
+  const cut = (f, y, r) => { const w = Math.abs(Math.sin(PEARLS / 2 * f)) ** 1.3, t = ss(.98, 1.12, y); return [r * (1 - .05 * t * (1 - w)), y - .10 * t * (1 - w)]; };
+  b.lathe([[.118, .84], [.138, .895], [.182, .965], [.232, 1.04], [.268, 1.11], [.272, 1.128], [.258, 1.126], [.226, 1.06], [.19, .985]], { seg: 96, mod: cut, ao: (u, v) => v > .72 ? .8 - .5 * ss(.74, 1, v) : .84 + .16 * v });
+  // Куполът е тесен: сянката на перлите пада в тъмното около него, а не като петна върху светлото
+  b.lathe([[.19, .985], [.16, .982], [.142, 1.0], [.115, 1.052], [.06, 1.088], [0, 1.096]], { ao: (u, v) => .3 + .66 * ss(.12, .62, v) });
+  pearls(b, .268, 1.142, .039); b.ball(.05, 1.13, { gold: 1 }); return b.done();
 }
 
 function rook() {
   const b = new Builder(); foot(b, .325, 0);
   b.lathe([[.203, .175], [.188, .215], [.17, .30], [.162, .40], [.166, .50], [.186, .56]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.204, .570, .018, { gold: TRIM });
-  b.lathe([[.186, .56], [.215, .568], [.226, .582], [.226, .60]], {});
-  b.lathe([[.226, .60], [.232, .612], [.236, .66], [.24, .70]], {});
+  b.lathe([[.186, .56], [.224, .564], [.23, .568]], { raw: true, ao: () => .7 });
+  b.lathe([[.23, .568], [.234, .582], [.23, .598]], { gold: TRIM });
+  b.lathe([[.23, .598], [.23, .612], [.235, .66], [.24, .70]], {});
   const Ro = .24, Ri = .158, y0 = .70, y1 = .815, n = 6, gap = .2;
   // Зъбци
   b.lathe([[Ro, y0], [Ri, y0]], { raw: true, ao: () => .7 });
@@ -159,27 +170,24 @@ function rook() {
 
 function knight() {
   const b = new Builder(); foot(b, .325, 0);
-  b.lathe([[.203, .175], [.214, .19], [.21, .212], [.18, .222], [0, .226]], {});
-  b.ring(.208, .194, .016, { gold: TRIM });
-  b.raw(MESH.knight);
+  b.lathe([[.203, .175], [.212, .184], [.213, .198], [.204, .211]], { gold: TRIM }); b.lathe([[.204, .211], [.18, .216], [0, .22]], { raw: true, ao: () => .85 });
+  b.raw(MESH.knight); b.raw(MESH.mane, 1); b.raw(MESH.bridle, 1); for (const s of [1, -1]) b.ball(.027, .868, { gold: 1, seg: 12, x: .205, z: s * .100 });
   return b.done();
 }
 
 function bishop() {
   const b = new Builder(); foot(b, .315, 0);
   b.lathe([[.193, .175], [.17, .215], [.128, .30], [.098, .41], [.088, .52], [.096, .585], [.116, .615]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.142, .616, .017, { gold: TRIM });
-  b.lathe([[.116, .615], [.158, .622], [.17, .636], [.15, .652], [.1, .662], [.08, .675]], {});
-  b.raw(MESH.bishop);
-  b.ball(.040, 1.118, { gold: 1 });
+  collar(b, .116, .615, .186, .612, .03, .085, .672);
+  b.raw(MESH.bishop); b.raw(MESH.slash, 2);
+  b.ball(.044, 1.222, { gold: 1 });
   return b.done();
 }
 
 function queen() {
   const b = new Builder(); foot(b, .345, .005);
   b.lathe([[.223, .18], [.196, .225], [.148, .33], [.112, .47], [.096, .62], [.098, .73], [.12, .80]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.150, .786, .018, { gold: TRIM }); b.ring(.126, .845, .014, { gold: TRIM });
-  b.lathe([[.12, .80], [.166, .79], [.18, .806], [.158, .824], [.12, .834], [.112, .85], [.12, .87]], {});
+  collar(b, .12, .80, .184, .796, .032, .118, .87);
   // Корона: три венеца листенца на разцъфнала роза
   const layer = (n, ph, pts, lift, flare, cusp) => b.lathe(pts, {
     seg: n * 10,
@@ -190,47 +198,54 @@ function queen() {
   layer(5, .5, [[.13, .95], [.158, 1.0], [.176, 1.06], [.186, 1.112], [.18, 1.128], [.164, 1.12], [.145, 1.07], [.128, 1.02], [.1, .995]], .045, .008, .15);
   layer(3, .2, [[.1, .99], [.118, 1.04], [.125, 1.095], [.124, 1.145], [.115, 1.156], [.102, 1.146], [.09, 1.10], [.078, 1.06], [.05, 1.04]], .035, .004, .14);
   b.lathe([[.1, 1.03], [0, 1.05]], { raw: true, ao: () => .5 });
-  b.ball(.056, 1.112, { gold: 1 });
+  b.ball(.056, 1.112, { gold: 1 }); pearls(b, .262, 1.118, .034, 7, 0);
   return b.done();
 }
 
+// Царят се познава отгоре по затворената корона: златните дъги се пресичат в кръст, а над тях има голям кръст
 function king() {
   const b = new Builder(); foot(b, .355, .01);
-  b.lathe([[.233, .185], [.208, .235], [.162, .35], [.128, .50], [.112, .67], [.116, .80], [.142, .885]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
-  b.ring(.170, .874, .019, { gold: TRIM }); b.ring(.144, .94, .015, { gold: TRIM });
-  b.lathe([[.142, .885], [.186, .878], [.202, .896], [.178, .916], [.138, .928], [.13, .945], [.14, .965]], {});
-  // Чашка на короната с плитки ребра
-  const rib = (f, y, r) => { const t = ss(.98, 1.1, y) * (1 - ss(1.19, 1.215, y)); return [r * (1 - .035 * t * (1 - Math.abs(Math.cos(4 * f)) ** .6)), y]; };
-  b.lathe([[.14, .965], [.158, 1.03], [.186, 1.11], [.204, 1.175], [.206, 1.2]], { seg: 48, mod: rib, ao: (u, v) => .8 + .2 * v });
-  b.ring(.2, 1.206, .018, { gold: TRIM });
-  b.lathe([[.196, 1.212], [.18, 1.245], [.138, 1.285], [.082, 1.312], [.04, 1.322]], {});
-  b.ring(.046, 1.325, .017, { gold: TRIM });
+  b.lathe([[.233, .185], [.208, .235], [.162, .35], [.128, .48], [.114, .63], [.118, .75], [.142, .825]], { ao: (u, v) => .82 + .18 * Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) });
+  collar(b, .142, .825, .205, .82, .034, .14, .905);
+  b.lathe([[.14, .905], [.162, .96], [.2, 1.03], [.226, 1.082], [.238, 1.1]], { ao: (u, v) => .8 + .2 * v });
+  b.lathe([[.238, 1.1], [.244, 1.116], [.236, 1.134], [.214, 1.142]], { gold: TRIM });
+  const dome = [[.214, 1.142], [.216, 1.165], [.196, 1.22], [.15, 1.27], [.085, 1.302], [0, 1.312]]; b.lathe(dome, { ao: (u, v) => .62 + .38 * ss(0, .4, v) });
+  // Две златни дъги през върха
+  const q = smooth(dome, 5), n = q.length - 1, at = t => { const x = Math.min(n - 1e-6, Math.max(0, t * n)), i = Math.floor(x), k = x - i; return [q[i][0] + (q[i + 1][0] - q[i][0]) * k, q[i][1] + (q[i + 1][1] - q[i][1]) * k]; };
+  for (const turn of [0, 1]) for (const side of [1, -1]) b.surf((u, v) => {
+    const [r, y] = at(v), [r0, y0] = at(Math.max(0, v - .04)), [r1, y1] = at(Math.min(1, v + .04)), l = Math.hypot(r1 - r0, y1 - y0) || 1, nr = (y1 - y0) / l, ny = -(r1 - r0) / l, g = (u - .5) * Math.PI, h = .026 * Math.cos(g) - .004, x = side * (r + nr * h), z = -side * Math.sin(g) * .036;
+    return turn ? [z, y + ny * h, -x] : [x, y + ny * h, z];
+  }, 8, 20, { gold: 1, flip: true });
+  b.ball(.05, 1.325, { gold: 1, sy: .8 });
   // Кръст с разширени рамене
-  const a = .017, w = .044, c = [], y = 1.448, L = .098, D = .118;
+  const a = .021, w = .058, c = [], y = 1.478, L = .128, D = .145;
   const arm = (dx, dy, l) => { const px = -dy, py = dx; for (const [s, k] of [[-a, a], [-w, l], [w, l], [a, a]]) c.push([dx * k + px * s, y + dy * k + py * s]); };
   arm(0, -1, D); arm(1, 0, L); arm(0, 1, L); arm(-1, 0, L);
-  b.slab(c.filter((p, i) => { const q = c[(i + 1) % c.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; }), .026, .009);
+  b.slab(c.filter((p, i) => { const q = c[(i + 1) % c.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; }), .03, .012, 2);
   return b.done();
 }
 
-export const HEIGHT = [0, .80, 1.12, 1.16, .82, 1.17, 1.56];
+export const HEIGHT = [0, .80, 1.18, 1.26, .82, 1.18, 1.6]; // пази се от test/pieces.test.js
 export function buildPieces(set = 'rose') { const w = set === 'staunton'; TRIM = w ? 0 : 1; return [null, w ? pawnS() : pawn(), knight(), bishop(), rook(), w ? queenS() : queen(), king()]; }
 
-// Един материал за цялата фигура: атрибутът aux.x превключва между порцелан и метал, aux.y е засенчване
+// Един материал за цялата фигура: атрибутът aux.x превключва между порцелан и метал (2 е по-светъл метал), aux.y е засенчване
 export function pieceMaterial({ color, rough = .28, coat = .6, coatRough = .12, sheen = 0, sheenColor = '#ffffff', metal = '#d9a65a', metalRough = .22, env = 1, grain = 0, edge = 0 }) {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0, clearcoat: coat, clearcoatRoughness: coatRough, envMapIntensity: env, side: THREE.FrontSide });
   if (sheen) { m.sheen = sheen; m.sheenColor = new THREE.Color(sheenColor); m.sheenRoughness = .5; }
   m.userData.metal = { value: new THREE.Color(metal) }; m.userData.mr = { value: metalRough }; m.userData.gr = { value: grain }; m.userData.ed = { value: edge };
   m.onBeforeCompile = s => {
     s.uniforms.uMetal = m.userData.metal; s.uniforms.uMR = m.userData.mr; s.uniforms.uGrain = m.userData.gr; s.uniforms.uEdge = m.userData.ed;
+    // По контура стойностите се взимат от самата повърхност, иначе остават тъмни точки по ръбовете
+    const edge = q => q.replace('#include <normal_pars_vertex>', THREE.ShaderChunk.normal_pars_vertex).replace('#include <normal_pars_fragment>', THREE.ShaderChunk.normal_pars_fragment).replace(/(?<!centroid )varying (vec\d) (vNormal|vViewPosition|vAux|vObj)\b/g, 'centroid varying $1 $2');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vAux; varying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAux = aux; vObj = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAux; varying vec3 vObj; uniform vec3 uMetal; uniform float uMR, uGrain, uEdge;')
       // Ръбът отделя фигурата от поле със същия цвят: по-тъмен при белите, по-светъл при черните
-      .replace('#include <opaque_fragment>', 'float ef = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.2); outgoingLight *= 1. - max(uEdge, 0.) * ef; outgoingLight += max(-uEdge, 0.) * ef * vec3(1., .93, .84);\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', 'float ef = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.2); outgoingLight *= 1. - max(uEdge, 0.) * ef; outgoingLight += max(-uEdge, 0.) * ef * vec3(1., .93, .84) + gk * uMetal * .26 * vAux.x;\n#include <opaque_fragment>')
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (uGrain > 0.) { vec3 q = vObj; float w = q.x + q.z * .45 + .05 * sin(q.y * 4.6 + q.z * 5.) + .025 * sin(q.y * 11. + q.x * 9.); float g = .5 + .5 * sin(w * 58.), h = .5 + .5 * sin(w * 21. + 1.7 + sin(q.y * 3.)); diffuseColor.rgb *= 1. + uGrain * (.35 - .75 * g * g * h - .35 * h); }\nfloat gk = step(.5, vAux.x); diffuseColor.rgb = mix(diffuseColor.rgb, uMetal, gk) * mix(vec3(1.), vec3(vAux.y), .75);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, uMR, gk);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1., gk);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vAux.y; reflectedLight.indirectSpecular *= mix(1., vAux.y, .8);\n#if defined(USE_CLEARCOAT)\nclearcoatSpecularIndirect *= vAux.y * (1. - gk);\n#endif');
+    s.vertexShader = edge(s.vertexShader); s.fragmentShader = edge(s.fragmentShader);
   };
   return m;
 }

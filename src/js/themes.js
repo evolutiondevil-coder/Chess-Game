@@ -24,7 +24,7 @@ export const THEMES = {
   night: {
     name: 'Лунна нощ', note: 'Градина под пълната луна',
     flat: { light: '#d5e1ea', dark: '#6b90aa', white: '#ffffff', ink: '#14263a', black: '#1b2247', blackLine: '#dbe6f5', rim: '#dbe6f5' },
-    white: { color: '#f7f8fa', metal: '#d5dde8' }, black: { color: '#17123a', metal: '#c3cfdf', coat: .8, env: .75 },
+    white: { color: '#f7f8fa', metal: '#7f97b3' }, black: { color: '#17123a', metal: '#c3cfdf', coat: .8, env: .75 },
     board: { light: '#cfdbe3', lightVein: '#8fa9bb', dark: '#4d7590', darkVein: '#9cc0d2', deep: '#2c4f69', frame: '#0f2236', frameVein: '#28506e', gold: '#cdd9e6' },
     table: '#2d4c63', table2: '#1d3549', side: '#0c1c2e',
     rose: '#dfe6f4', roseDeep: '#8fa3c9', leaf: '#2f5a58', petal: '#dbe4f5',
